@@ -81,28 +81,28 @@ page_owner=on loop.max_part=7";
 			opp-microvolt = <831250>;
 		};
 		opp10 {
-			opp-hz = /bits/ 64 <1325000000>;
-			opp-microvolt = <843750>;
-		};
-		opp11 {
 			opp-hz = /bits/ 64 <1375000000>;
 			opp-microvolt = <856250>;
 		};
-		opp12 {
+		opp11 {
 			opp-hz = /bits/ 64 <1450000000>;
 			opp-microvolt = <881250>;
 		};
-		opp13 {
+		opp12 {
 			opp-hz = /bits/ 64 <1500000000>;
 			opp-microvolt = <893750>;
 		};
-		opp14 {
+		opp13 {
 			opp-hz = /bits/ 64 <1625000000>;
 			opp-microvolt = <931250>;
 		};
-		opp15 {
+		opp14 {
 			opp-hz = /bits/ 64 <1700000000>;
 			opp-microvolt = <962500>;
+		};
+		opp15 {
+			opp-hz = /bits/ 64 <2100000000>;
+			opp-microvolt = <1050000>;
 		};
 	};
 
@@ -110,12 +110,12 @@ page_owner=on loop.max_part=7";
 		compatible = "operating-points-v2";
 		opp-shared;
 		opp0 {
-			opp-hz = /bits/ 64 <850000000>;
-			opp-microvolt = <675000>;
+			opp-hz = /bits/ 64 <500000000>;
+			opp-microvolt = <650000>;
 		};
 		opp1 {
-			opp-hz = /bits/ 64 <909000000>;
-			opp-microvolt = <700000>;
+			opp-hz = /bits/ 64 <774000000>;
+			opp-microvolt = <675000>;
 		};
 		opp2 {
 			opp-hz = /bits/ 64 <998000000>;
@@ -150,28 +150,28 @@ page_owner=on loop.max_part=7";
 			opp-microvolt = <968750>;
 		};
 		opp10 {
-			opp-hz = /bits/ 64 <1710000000>;
-			opp-microvolt = <1000000>;
-		};
-		opp11 {
 			opp-hz = /bits/ 64 <1800000000>;
 			opp-microvolt = <1031250>;
 		};
-		opp12 {
-			opp-hz = /bits/ 64 <1850000000>;
-			opp-microvolt = <1050000>;
-		};
-		opp13 {
+		opp11 {
 			opp-hz = /bits/ 64 <1900000000>;
 			opp-microvolt = <1062500>;
 		};
-		opp14 {
-			opp-hz = /bits/ 64 <1950000000>;
-			opp-microvolt = <1075000>;
-		};
-		opp15 {
+		opp12 {
 			opp-hz = /bits/ 64 <2000000000>;
 			opp-microvolt = <1087500>;
+		};
+		opp13 {
+			opp-hz = /bits/ 64 <2100000000>;
+			opp-microvolt = <1093750>;
+		};
+		opp14 {
+			opp-hz = /bits/ 64 <2250000000>;
+			opp-microvolt = <1118750>;
+		};
+		opp15 {
+			opp-hz = /bits/ 64 <2400000000>;
+			opp-microvolt = <1150000>;
 		};
 	};
 
@@ -1347,12 +1347,12 @@ page_owner=on loop.max_part=7";
 		little-down-time = <750>;
 		big-rise-time = <1000>;
 		big-down-time = <750>;
-		L-table = <1700 56 2 1
+		L-table = <2100 79 1 1
+			   1700 56 2 1
 			   1625 53 2 1
 			   1500 48 2 1
 			   1450 46 2 1
 			   1375 43 2 1
-			   1325 41 2 1
 			   1275 39 2 1
 			   1175 34 2 1
 			   1100 41 2 1
@@ -1364,22 +1364,22 @@ page_owner=on loop.max_part=7";
 			    774 19 4 1
 			    500 16 4 1 >;
 
-		B-table = <2000 72 1 1
-			   1950 69 1 1
+		B-table = <2400 90 1 1
+			   2250 84 1 1
+			   2100 78 1 1
+			   2000 72 1 1
 			   1900 65 1 1
-			   1850 61 1 1
 			   1800 58 1 1
-			   1710 54 1 1
 			   1621 50 1 1
-			   1548 48 2 1
+			   1532 48 2 1
 			   1443 43 2 1
 			   1354 39 2 1
-			   1265 36 2 1
+			   1295 36 2 1
 			   1176 32 2 1
 			   1087 29 2 1
 			    998 25 2 1
-			    909 22 2 1
-			    850 19 2 1 >;
+			    774 21 4 1
+			    500 18 4 1 >;
 
 		CCI-table = <1187 56 2 1
 			     1120 52 2 1
@@ -2365,7 +2365,7 @@ defined(CONFIG_MTK_CAM_SECURITY_SUPPORT)
 		eem-initmon-little = <0xf>;
 		eem-initmon-big = <0xf>;
 		eem-initmon-cci = <0xf>;
-		eem-initmon-gpu = <0xf>;
+		eem-initmon-gpu = <0x0>;
 		eem-clamp-little = <0>;
 		eem-clamp-big = <0>;
 		eem-clamp-cci = <0>;
@@ -4412,3 +4412,13 @@ defined(CONFIG_MTK_CAM_SECURITY_SUPPORT)
 #ifdef CONFIG_MTK_ENABLE_GENIEZONE
 #include "mediatek/trusty.dtsi"
 #endif
+
+&mt_pmic_vproc12_buck_reg {
+	regulator-min-microvolt = <550000>;
+	regulator-max-microvolt = <1200000>;
+};
+
+&mt_pmic_vsram_proc12_ldo_reg {
+	regulator-min-microvolt = <650000>;
+	regulator-max-microvolt = <1250000>;
+};
