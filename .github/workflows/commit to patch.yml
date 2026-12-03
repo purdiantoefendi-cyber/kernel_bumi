@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       commit_urls:
-        description: 'Link commit GitHub (pisahkan dengan spasi atau koma jika banyak)'
+        description: 'Link commit GitHub (pisahkan dengan spasi, koma, atau baris baru)'
         required: true
         type: string
       patch_name:
@@ -25,6 +25,7 @@ jobs:
           DEFAULT_TOKEN: ${{ github.token }}
           CURRENT_REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
           mkdir -p output repos
 
           NAME="$PATCH_NAME"
@@ -64,7 +65,7 @@ jobs:
               git -C "$REPO_DIR" remote add origin "$REMOTE_URL"
             fi
 
-            # Fetch spesifik commit + parent-nya saja agar cepat (hemat bandwidth)
+            # Fetch spesifik commit + parent-nya agar git format-patch dapat menghitung selisih
             if ! git -C "$REPO_DIR" fetch -q --depth=2 origin "$HASH" 2>/dev/null; then
               git -C "$REPO_DIR" fetch -q --filter=blob:none origin
             fi
@@ -74,9 +75,24 @@ jobs:
               exit 1
             }
 
+            # Tambahkan baris kosong pemisah mbox sebelum commit ke-2 dst agar terbaca utuh oleh git am
+            if [ "$COUNT" -gt 0 ]; then
+              echo "" >> "$OUT_FILE"
+            fi
+
             COUNT=$((COUNT + 1))
-            echo "[$COUNT] ($REPO) $FULL_HASH - $(git -C "$REPO_DIR" log -1 --pretty=format:'%s' "$FULL_HASH")"
-            git -C "$REPO_DIR" format-patch -1 "$FULL_HASH" --stdout >> "$OUT_FILE"
+            SUBJECT=$(git -C "$REPO_DIR" log -1 --pretty=format:'%s' "$FULL_HASH")
+            echo "[$COUNT] ($REPO) $FULL_HASH - $SUBJECT"
+
+            # Generate format .patch lengkap (header From/Date/Subject + diffstat + binary support)
+            PATCH_CONTENT=$(git -C "$REPO_DIR" format-patch -1 "$FULL_HASH" --stdout --first-parent --binary --full-index)
+
+            if [ -z "$PATCH_CONTENT" ]; then
+              echo "Error: Gagal membuat patch dari commit $FULL_HASH (commit kosong)."
+              exit 1
+            fi
+
+            printf '%s\n' "$PATCH_CONTENT" >> "$OUT_FILE"
           done
 
           if [ "$COUNT" -eq 0 ]; then
@@ -84,7 +100,14 @@ jobs:
             exit 1
           fi
 
-          echo "Selesai! $COUNT commit digabungkan ke $OUT_FILE"
+          # Validasi struktur header .patch (bukan raw diff)
+          if ! grep -q "^From " "$OUT_FILE" || ! grep -q "^Subject: \[PATCH" "$OUT_FILE"; then
+            echo "Error: Output tidak memiliki header format .patch yang valid."
+            exit 1
+          fi
+
+          echo "Selesai! $COUNT commit digabungkan dalam format .patch ke $OUT_FILE"
+          git apply --stat "$OUT_FILE"
           ls -lh "$OUT_FILE"
 
       - name: Upload Patch Artifact
