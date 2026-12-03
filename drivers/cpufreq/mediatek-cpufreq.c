@@ -27,7 +27,7 @@
 
 #define MIN_VOLT_SHIFT		(125000)	/* 0.125 V */
 #define MAX_VOLT_SHIFT		(250000)	/* 0.250 V */
-#define MAX_VOLT_LIMIT		(1200000)	/* 1.20 V */
+#define MAX_VSRAM_VOLT_LIMIT		(1300000)	/* 1.30 V */
 #define VOLT_TOL		(10000)	/* 0.01 V */
 
 /*
@@ -81,13 +81,13 @@ static int mtk_cpufreq_voltage_tracking(struct mtk_cpu_dvfs_info *info,
 		return old_vproc;
 	}
 	/* Vsram should not exceed the maximum allowed voltage of SoC. */
-	new_vsram = min(new_vproc + MIN_VOLT_SHIFT, MAX_VOLT_LIMIT);
+	new_vsram = min(new_vproc + MIN_VOLT_SHIFT, MAX_VSRAM_VOLT_LIMIT);
 
 	if (old_vproc < new_vproc) {
 		/*
 		 * When scaling up voltages, Vsram and Vproc scale up step
-		 * by step. At each step, set Vsram to (Vproc + 200mV) first,
-		 * then set Vproc to (Vsram - 100mV).
+		 * by step. At each step, set Vsram to (Vproc + 250mV) first,
+		 * then set Vproc to (Vsram - 125mV).
 		 * Keep doing it until Vsram and Vproc hit target voltages.
 		 */
 		do {
@@ -106,8 +106,8 @@ static int mtk_cpufreq_voltage_tracking(struct mtk_cpu_dvfs_info *info,
 
 			vsram = min(new_vsram, old_vproc + MAX_VOLT_SHIFT);
 
-			if (vsram + VOLT_TOL >= MAX_VOLT_LIMIT) {
-				vsram = MAX_VOLT_LIMIT;
+			if (vsram + VOLT_TOL >= MAX_VSRAM_VOLT_LIMIT) {
+				vsram = MAX_VSRAM_VOLT_LIMIT;
 
 				/*
 				 * If the target Vsram hits the maximum voltage,
@@ -141,8 +141,8 @@ static int mtk_cpufreq_voltage_tracking(struct mtk_cpu_dvfs_info *info,
 	} else if (old_vproc > new_vproc) {
 		/*
 		 * When scaling down voltages, Vsram and Vproc scale down step
-		 * by step. At each step, set Vproc to (Vsram - 200mV) first,
-		 * then set Vproc to (Vproc + 100mV).
+		 * by step. At each step, set Vproc to (Vsram - 250mV) first,
+		 * then set Vsram to (Vproc + 125mV).
 		 * Keep doing it until Vsram and Vproc hit target voltages.
 		 */
 		do {
@@ -170,8 +170,8 @@ static int mtk_cpufreq_voltage_tracking(struct mtk_cpu_dvfs_info *info,
 			else
 				vsram = max(new_vsram, vproc + MIN_VOLT_SHIFT);
 
-			if (vsram + VOLT_TOL >= MAX_VOLT_LIMIT) {
-				vsram = MAX_VOLT_LIMIT;
+			if (vsram + VOLT_TOL >= MAX_VSRAM_VOLT_LIMIT) {
+				vsram = MAX_VSRAM_VOLT_LIMIT;
 
 				/*
 				 * If the target Vsram hits the maximum voltage,
