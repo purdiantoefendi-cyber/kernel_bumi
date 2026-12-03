@@ -97,12 +97,12 @@ page_owner=on loop.max_part=7";
 			opp-microvolt = <893750>;
 		};
 		opp14 {
-			opp-hz = /bits/ 64 <1625000000>;
-			opp-microvolt = <931250>;
-		};
-		opp15 {
 			opp-hz = /bits/ 64 <1700000000>;
 			opp-microvolt = <962500>;
+		};
+		opp15 {
+			opp-hz = /bits/ 64 <2066000000>;
+			opp-microvolt = <923750>;
 		};
 	};
 
@@ -110,12 +110,12 @@ page_owner=on loop.max_part=7";
 		compatible = "operating-points-v2";
 		opp-shared;
 		opp0 {
-			opp-hz = /bits/ 64 <850000000>;
-			opp-microvolt = <675000>;
+			opp-hz = /bits/ 64 <500000000>;
+			opp-microvolt = <650000>;
 		};
 		opp1 {
-			opp-hz = /bits/ 64 <909000000>;
-			opp-microvolt = <700000>;
+			opp-hz = /bits/ 64 <850000000>;
+			opp-microvolt = <675000>;
 		};
 		opp2 {
 			opp-hz = /bits/ 64 <998000000>;
@@ -162,16 +162,16 @@ page_owner=on loop.max_part=7";
 			opp-microvolt = <1050000>;
 		};
 		opp13 {
-			opp-hz = /bits/ 64 <1900000000>;
-			opp-microvolt = <1062500>;
-		};
-		opp14 {
 			opp-hz = /bits/ 64 <1950000000>;
 			opp-microvolt = <1075000>;
 		};
-		opp15 {
+		opp14 {
 			opp-hz = /bits/ 64 <2000000000>;
 			opp-microvolt = <1087500>;
+		};
+		opp15 {
+			opp-hz = /bits/ 64 <2300000000>;
+			opp-microvolt = <1036250>;
 		};
 	};
 
