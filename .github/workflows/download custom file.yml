@@ -1,0 +1,65 @@
+name: Extract Custom Files to Artifact
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Nama branch sumber'
+        required: true
+        default: 'wk-x'
+        type: string
+      files:
+        description: 'Daftar path file (pisahkan dengan spasi atau baris baru)'
+        required: true
+        default: |
+          arch/arm64/boot/dts/mediatek/mt6768.dts
+          drivers/cpufreq/mediatek-cpufreq.c
+          drivers/gpu/mediatek/gpufreq/mt6768/mtk_gpufreq_core.h
+          drivers/misc/mediatek/base/power/cpufreq_v1/src/mach/mt6768/mtk_cpufreq_opp_pv_table.h
+          drivers/misc/mediatek/base/power/cpufreq_v1/src/mach/mt6768/mtk_cpufreq_opp_table.h
+          drivers/misc/mediatek/base/power/include/upower_v2/mtk_unified_power_data_mt6768.h
+        type: string
+
+jobs:
+  extract-files:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout branch ${{ inputs.branch }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+          fetch-depth: 1
+
+      - name: Salin file custom
+        env:
+          TARGET_BRANCH: ${{ inputs.branch }}
+          TARGET_FILES: ${{ inputs.files }}
+        run: |
+          mkdir -p extracted_files
+          FOUND=0
+
+          for file in $TARGET_FILES; do
+            file=$(echo "$file" | tr -d '\r')
+            [ -z "$file" ] && continue
+
+            if [ -f "$file" ]; then
+              cp --parents "$file" extracted_files/
+              echo "✅ Berhasil disalin: $file"
+              FOUND=$((FOUND + 1))
+            else
+              echo "::warning::⚠️ File tidak ditemukan di branch $TARGET_BRANCH: $file"
+            fi
+          done
+
+          if [ "$FOUND" -eq 0 ]; then
+            echo "::error::Tidak ada file yang ditemukan untuk di-upload."
+            exit 1
+          fi
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: custom-files-${{ inputs.branch }}
+          path: extracted_files/
+          if-no-files-found: error
