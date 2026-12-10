@@ -33,7 +33,7 @@
 vmalloc=400M slub_debug=OFZPU swiotlb=noforce \
 cgroup.memory=nosocket,nokmem \
 firmware_class.path=/vendor/firmware \
-page_owner=on loop.max_part=7";
+page_owner=off loop.max_part=7";
 		kaslr-seed = <0 0>;
 	};
 
@@ -77,31 +77,31 @@ page_owner=on loop.max_part=7";
 			opp-microvolt = <800000>;
 		};
 		opp9 {
-			opp-hz = /bits/ 64 <1275000000>;
+			opp-hz = /bits/ 64 <1325000000>;
 			opp-microvolt = <831250>;
 		};
 		opp10 {
-			opp-hz = /bits/ 64 <1325000000>;
+			opp-hz = /bits/ 64 <1500000000>;
 			opp-microvolt = <843750>;
 		};
 		opp11 {
-			opp-hz = /bits/ 64 <1375000000>;
+			opp-hz = /bits/ 64 <1645000000>;
 			opp-microvolt = <856250>;
 		};
 		opp12 {
-			opp-hz = /bits/ 64 <1450000000>;
+			opp-hz = /bits/ 64 <1750000000>;
 			opp-microvolt = <881250>;
 		};
 		opp13 {
-			opp-hz = /bits/ 64 <1500000000>;
+			opp-hz = /bits/ 64 <1812000000>;
 			opp-microvolt = <893750>;
 		};
 		opp14 {
-			opp-hz = /bits/ 64 <1625000000>;
+			opp-hz = /bits/ 64 <1916000000>;
 			opp-microvolt = <931250>;
 		};
 		opp15 {
-			opp-hz = /bits/ 64 <1700000000>;
+			opp-hz = /bits/ 64 <2000000000>;
 			opp-microvolt = <962500>;
 		};
 	};
@@ -110,35 +110,35 @@ page_owner=on loop.max_part=7";
 		compatible = "operating-points-v2";
 		opp-shared;
 		opp0 {
-			opp-hz = /bits/ 64 <850000000>;
+			opp-hz = /bits/ 64 <725000000>;
 			opp-microvolt = <675000>;
 		};
 		opp1 {
-			opp-hz = /bits/ 64 <909000000>;
+			opp-hz = /bits/ 64 <840000000>;
 			opp-microvolt = <700000>;
 		};
 		opp2 {
-			opp-hz = /bits/ 64 <998000000>;
+			opp-hz = /bits/ 64 <898000000>;
 			opp-microvolt = <731250>;
 		};
 		opp3 {
-			opp-hz = /bits/ 64 <1087000000>;
+			opp-hz = /bits/ 64 <985000000>;
 			opp-microvolt = <768750>;
 		};
 		opp4 {
-			opp-hz = /bits/ 64 <1176000000>;
+			opp-hz = /bits/ 64 <1042000000>;
 			opp-microvolt = <800000>;
 		};
 		opp5 {
-			opp-hz = /bits/ 64 <1295000000>;
+			opp-hz = /bits/ 64 <1129000000>;
 			opp-microvolt = <843750>;
 		};
 		opp6 {
-			opp-hz = /bits/ 64 <1354000000>;
+			opp-hz = /bits/ 64 <1274000000>;
 			opp-microvolt = <868750>;
 		};
 		opp7 {
-			opp-hz = /bits/ 64 <1443000000>;
+			opp-hz = /bits/ 64 <1418000000>;
 			opp-microvolt = <900000>;
 		};
 		opp8 {
@@ -150,27 +150,27 @@ page_owner=on loop.max_part=7";
 			opp-microvolt = <968750>;
 		};
 		opp10 {
-			opp-hz = /bits/ 64 <1710000000>;
+			opp-hz = /bits/ 64 <1719000000>;
 			opp-microvolt = <1000000>;
 		};
 		opp11 {
-			opp-hz = /bits/ 64 <1800000000>;
+			opp-hz = /bits/ 64 <1788000000>;
 			opp-microvolt = <1031250>;
 		};
 		opp12 {
-			opp-hz = /bits/ 64 <1850000000>;
+			opp-hz = /bits/ 64 <1903000000>;
 			opp-microvolt = <1050000>;
 		};
 		opp13 {
-			opp-hz = /bits/ 64 <1900000000>;
+			opp-hz = /bits/ 64 <1995000000>;
 			opp-microvolt = <1062500>;
 		};
 		opp14 {
-			opp-hz = /bits/ 64 <1950000000>;
+			opp-hz = /bits/ 64 <2087000000>;
 			opp-microvolt = <1075000>;
 		};
 		opp15 {
-			opp-hz = /bits/ 64 <2000000000>;
+			opp-hz = /bits/ 64 <2203000000>;
 			opp-microvolt = <1087500>;
 		};
 	};
@@ -185,7 +185,7 @@ page_owner=on loop.max_part=7";
 			compatible = "arm,cortex-a55";
 			reg = <0x0000>;
 			enable-method = "psci";
-			clock-frequency = <1701000000>;
+			clock-frequency = <2001000000>;
 			operating-points-v2 = <&cluster0_opp>;
 			dynamic-power-coefficient = <85>;
 			capacity-dmips-mhz = <495>;
@@ -198,7 +198,7 @@ page_owner=on loop.max_part=7";
 			compatible = "arm,cortex-a55";
 			reg = <0x0100>;
 			enable-method = "psci";
-			clock-frequency = <1701000000>;
+			clock-frequency = <2001000000>;
 			operating-points-v2 = <&cluster0_opp>;
 			dynamic-power-coefficient = <85>;
 			capacity-dmips-mhz = <495>;
@@ -211,7 +211,7 @@ page_owner=on loop.max_part=7";
 			compatible = "arm,cortex-a55";
 			reg = <0x0200>;
 			enable-method = "psci";
-			clock-frequency = <1701000000>;
+			clock-frequency = <2001000000>;
 			operating-points-v2 = <&cluster0_opp>;
 			dynamic-power-coefficient = <85>;
 			capacity-dmips-mhz = <495>;
@@ -224,7 +224,7 @@ page_owner=on loop.max_part=7";
 			compatible = "arm,cortex-a55";
 			reg = <0x0300>;
 			enable-method = "psci";
-			clock-frequency = <1701000000>;
+			clock-frequency = <2001000000>;
 			operating-points-v2 = <&cluster0_opp>;
 			dynamic-power-coefficient = <85>;
 			capacity-dmips-mhz = <495>;
@@ -237,7 +237,7 @@ page_owner=on loop.max_part=7";
 			compatible = "arm,cortex-a55";
 			reg = <0x0400>;
 			enable-method = "psci";
-			clock-frequency = <1701000000>;
+			clock-frequency = <2001000000>;
 			operating-points-v2 = <&cluster0_opp>;
 			dynamic-power-coefficient = <85>;
 			capacity-dmips-mhz = <495>;
@@ -250,7 +250,7 @@ page_owner=on loop.max_part=7";
 			compatible = "arm,cortex-a55";
 			reg = <0x0500>;
 			enable-method = "psci";
-			clock-frequency = <1701000000>;
+			clock-frequency = <2001000000>;
 			operating-points-v2 = <&cluster0_opp>;
 			dynamic-power-coefficient = <85>;
 			capacity-dmips-mhz = <495>;
@@ -263,7 +263,7 @@ page_owner=on loop.max_part=7";
 			compatible = "arm,cortex-a75";
 			reg = <0x0600>;
 			enable-method = "psci";
-			clock-frequency = <2171000000>;
+			clock-frequency = <2271000000>;
 			operating-points-v2 = <&cluster1_opp>;
 			dynamic-power-coefficient = <275>;
 			capacity-dmips-mhz = <1024>;
@@ -276,7 +276,7 @@ page_owner=on loop.max_part=7";
 			compatible = "arm,cortex-a75";
 			reg = <0x0700>;
 			enable-method = "psci";
-			clock-frequency = <2171000000>;
+			clock-frequency = <2271000000>;
 			operating-points-v2 = <&cluster1_opp>;
 			dynamic-power-coefficient = <275>;
 			capacity-dmips-mhz = <1024>;
@@ -3829,7 +3829,7 @@ defined(CONFIG_MTK_CAM_SECURITY_SUPPORT)
 	lk_charger: lk_charger {
 		compatible = "mediatek,lk_charger";
 		enable_anime;
-		/* enable_pe_plus; */
+		enable_pe_plus;	/* QC/PE+ fast charge - was disabled by OEM */
 		enable_pd20_reset;
 		power_path_support;
 		max_charger_voltage = <6500000>;
@@ -3841,14 +3841,14 @@ defined(CONFIG_MTK_CAM_SECURITY_SUPPORT)
 		ac_charger_current = <2100000>;
                 /*C3T code for HQ-242612 by gengyifei at 2022/9/16 end*/
            /* C3T code for HQ-235504 by tongjiacheng at 2022/08/26 start */
-		ac_charger_input_current = <2050000>;
+		ac_charger_input_current = <2500000>;	/* Raised: was 2050mA */
            /* C3T code for HQ-235504 by tongjiacheng at 2022/08/26 end */
 		/*C3T code for HQ-242612 by gengyifei at 2022/9/16 start*/
 		non_std_ac_charger_current = <1000000>;
                 /*C3T code for HQ-242612 by gengyifei at 2022/9/16 end*/
 		charging_host_charger_current = <1500000>;
 		ta_ac_charger_current = <3000000>;
-		pd_charger_current = <500000>;
+		pd_charger_current = <3000000>;	/* PD 3A - DTS was overriding driver default! */
 
 		/* battery temperature protection */
 		/*C3T code for HQ-262161 by gengyifei at 2022/11/8 start*/
@@ -3866,14 +3866,14 @@ defined(CONFIG_MTK_CAM_SECURITY_SUPPORT)
 		/* C3T code for HQ-219166 by tongjiacheng at 2022/08/12 start */
 		enable_sw_jeita;
 		/* C3T code for HQ-219166 by tongjiacheng at 2022/08/12 end */
-		/* enable_pe_plus; */
-		/* enable_pe_2; */
-		/* enable_pe_3; */
-		/* enable_pe_4; */
-		/* enable_type_c; */
+		enable_pe_plus;	/* MediaTek PE+ = QC-compatible fast charge */
+		enable_pe_2;	/* PE 2.0: 9V/1.67A = 15W */
+		/* enable_pe_3; */	/* PE 3.0 not supported on this HW */
+		/* enable_pe_4; */	/* PE 4.0 not supported on this HW */
+		enable_type_c;	/* Enable USB-C PD negotiation */
 		power_path_support;
 		enable_dynamic_mivr;
-		disable_pd_dual;
+		/* disable_pd_dual removed: allow PD dual-path */
 		bootmode = <&chosen>;
 
 		/* common */
@@ -3899,7 +3899,7 @@ defined(CONFIG_MTK_CAM_SECURITY_SUPPORT)
 		min_charger_voltage_3 = <4200000>;
 		/* C3T code for HQ-249742 by tongjiacheng at 2022/09/27 end */
                 /*C3T code for HQ-231364 by gengyifei at 2022/8/11 end*/
-		max_dmivr_charger_current = <1400000>;
+		max_dmivr_charger_current = <2000000>;	/* MIVR: allow higher current during low-voltage cable */
 
 		/* charging current */
 		usb_charger_current_suspend = <0>;
@@ -3909,9 +3909,9 @@ defined(CONFIG_MTK_CAM_SECURITY_SUPPORT)
 		/* C3T code for HQ-219166 by tongjiacheng at 2022/08/12 start */
                 /*C3T code for HQ-242612 by gengyifei at 2022/9/16 start*/
                 /* C3T code for HQHW-3442 by tongjiacheng at 2022/11/02 start */
-		ac_charger_current = <2000000>;
+		ac_charger_current = <2500000>;	/* Raised: was 2000mA */
                 /*C3T code for HQ-242612 by gengyifei at 2022/9/16 end*/
-		ac_charger_input_current = <1900000>;
+		ac_charger_input_current = <2000000>;	/* Raised: was 1900mA */
                 /* C3T code for HQHW-3442 by tongjiacheng at 2022/11/02 end */
 		/* C3T code for HQ-219166 by tongjiacheng at 2022/08/12 end */
 		/* C3T code for HQ-218940 by gengyifei at 2022/08/30 start */
@@ -3975,7 +3975,7 @@ defined(CONFIG_MTK_CAM_SECURITY_SUPPORT)
 		/* PE */
 		ta_12v_support;
 		ta_9v_support;
-		pe_ichg_level_threshold = <1000000>; /* uA */
+		pe_ichg_level_threshold = <500000>; /* uA - PE+ exits at 500mA not 1A */
 		ta_ac_12v_input_current = <3200000>;
 		ta_ac_9v_input_current = <3200000>;
 		ta_ac_7v_input_current = <3200000>;
@@ -3983,7 +3983,7 @@ defined(CONFIG_MTK_CAM_SECURITY_SUPPORT)
 		/* PE 2.0 */
 		pe20_ichg_level_threshold = <1000000>; /* uA */
 		ta_start_battery_soc = <0>;
-		ta_stop_battery_soc = <85>;
+		ta_stop_battery_soc = <95>;	/* PE+ until 95% SOC */
 
 		/* PE 4.0 */
 		high_temp_to_leave_pe40 = <46>;
@@ -4007,8 +4007,8 @@ defined(CONFIG_MTK_CAM_SECURITY_SUPPORT)
 		pe40_r_cable_3a_lower = <245>;
 
 		/* dual charger */
-		chg1_ta_ac_charger_current = <1500000>;
-		chg2_ta_ac_charger_current = <1500000>;
+		chg1_ta_ac_charger_current = <2000000>;	/* Raised: was 1500mA */
+		chg2_ta_ac_charger_current = <2000000>;	/* Raised: was 1500mA */
 		slave_mivr_diff = <100000>;
 		dual_polling_ieoc = <450000>;
 
@@ -4023,9 +4023,9 @@ defined(CONFIG_MTK_CAM_SECURITY_SUPPORT)
 
 		/* PD */
 		pd_vbus_low_bound = <5000000>;
-		pd_vbus_upper_bound = <5000000>;
-		pd_ichg_level_threshold = <1000000>; /* uA */
-		pd_stop_battery_soc = <80>;
+		pd_vbus_upper_bound = <9000000>;	/* 9V PD: 9V*2.2A = 20W */
+		pd_ichg_level_threshold = <500000>; /* uA - Lowered for PD high-current */
+		pd_stop_battery_soc = <95>;	/* PD until 95% SOC */
 
 		ibus_err = <14>;
 		vsys_watt = <5000000>;
