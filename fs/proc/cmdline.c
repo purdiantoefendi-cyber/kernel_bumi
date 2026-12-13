@@ -37,6 +37,9 @@ static void process_cmdline_flags(void)
 	cursor = command_line;
 
 	while ((token = strsep(&cursor, " ")) != NULL) {
+		const char *flag = NULL;
+		const char *value = NULL;
+
 		if (!*token)
 			continue;
 
@@ -44,17 +47,8 @@ static void process_cmdline_flags(void)
 			size_t flag_len = strlen(cmdline_flags[i].flag);
 
 			if (!strncmp(token, cmdline_flags[i].flag, flag_len)) {
-				size_t token_len = strlen(token);
-				size_t value_len = strlen(cmdline_flags[i].value);
-
-				if (token_len - flag_len >= value_len)
-					scnprintf(token + flag_len,
-						  token_len - flag_len + 1, "%s",
-						  cmdline_flags[i].value);
-				else
-					scnprintf(token, COMMAND_LINE_SIZE, "%s%s",
-						  cmdline_flags[i].flag,
-						  cmdline_flags[i].value);
+				flag = cmdline_flags[i].flag;
+				value = cmdline_flags[i].value;
 				break;
 			}
 		}
@@ -63,9 +57,16 @@ static void process_cmdline_flags(void)
 			new_command_line[out_len++] = ' ';
 
 		if (out_len < sizeof(new_command_line) - 1) {
-			size_t written = scnprintf(new_command_line + out_len,
-					   sizeof(new_command_line) - out_len,
-					   "%s", token);
+			size_t written;
+
+			if (flag)
+				written = scnprintf(new_command_line + out_len,
+						    sizeof(new_command_line) - out_len,
+						    "%s%s", flag, value);
+			else
+				written = scnprintf(new_command_line + out_len,
+						    sizeof(new_command_line) - out_len,
+						    "%s", token);
 
 			out_len += written;
 		}
