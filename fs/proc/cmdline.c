@@ -25,7 +25,6 @@ static const struct bootloader_flag bootloader_flags[] = {
 	{ "androidboot.flash.locked=", "1" },
 	{ "androidboot.veritymode=", "enforcing" },
 	{ "androidboot.vbmeta.device_state=", "locked" },
-	{ "androidboot.fmp_config=", "1" },
 };
 
 static bool append_cmdline_token(size_t *used, const char *first,
