@@ -1313,14 +1313,6 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 	}
 #endif
 
-	/* Android 18 BPF loader compatibility: scoped release for root services. */
-#ifdef CONFIG_BPF_SYSCALL
-	if (current_uid().val == 0 &&
-	    (!strcmp(current->comm, "netbpfload") ||
-	     !strcmp(current->comm, "bpfloader") ||
-	     !strcmp(current->comm, "netd")))
-		strlcpy(tmp.release, "6.1.124", sizeof(tmp.release));
-#endif
 	up_read(&uts_sem);
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
