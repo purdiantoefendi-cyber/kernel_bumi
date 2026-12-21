@@ -21,6 +21,16 @@
 #define BPF_DW		0x18	/* double word (64-bit) */
 #define BPF_XADD	0xc0	/* exclusive add */
 
+/* Atomic operation modifiers introduced after the legacy BPF_XADD. */
+#ifndef BPF_ATOMIC
+#define BPF_ATOMIC	0xc0
+#endif
+#ifndef BPF_FETCH
+#define BPF_FETCH	0x01
+#define BPF_XCHG	(0xe0 | BPF_FETCH)
+#define BPF_CMPXCHG	(0xf0 | BPF_FETCH)
+#endif
+
 /* alu/jmp fields */
 #define BPF_MOV		0xb0	/* mov reg to reg */
 #define BPF_ARSH	0xc0	/* sign extending arithmetic shift right */
