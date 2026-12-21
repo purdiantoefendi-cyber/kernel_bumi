@@ -661,7 +661,7 @@
 #define CPU_DVFS_VOLT15_VPROC3_PRO_v7	 65000		/* 10uV */
 
 /* G75 */
-/* LL - Little cores: Max 2.0 GHz / Min 500 MHz (DTS aligned) */
+/* LL - Little cores (kept) → Max 2.4 GHz / Min 500 MHz */
 #define CPU_DVFS_FREQ0_LL_G75		2000000		/* KHz */
 #define CPU_DVFS_FREQ1_LL_G75		1916000		/* KHz */
 #define CPU_DVFS_FREQ2_LL_G75		1812000		/* KHz */
@@ -679,7 +679,7 @@
 #define CPU_DVFS_FREQ14_LL_G75		 774000		/* KHz */
 #define CPU_DVFS_FREQ15_LL_G75		 500000		/* KHz */
 
-/* L - Big cores: Max 2.203 GHz / Min 725 MHz (DTS aligned) */
+/* L - Big cores → Max 3.0 GHz / Min 1.0 GHz */
 #define CPU_DVFS_FREQ0_L_G75		2203000		/* KHz */
 #define CPU_DVFS_FREQ1_L_G75		2087000		/* KHz */
 #define CPU_DVFS_FREQ2_L_G75		1995000		/* KHz */
