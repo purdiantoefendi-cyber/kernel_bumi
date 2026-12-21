@@ -745,28 +745,139 @@ emit_cond_jmp:
 		}
 		break;
 
-	/* STX XADD: lock *(u32 *)(dst + off) += src */
-	case BPF_STX | BPF_XADD | BPF_W:
-	/* STX XADD: lock *(u64 *)(dst + off) += src */
-	case BPF_STX | BPF_XADD | BPF_DW:
+	/* STX ATOMIC (32-bit & 64-bit): ADD/AND/OR/XOR (+/- FETCH), XCHG, CMPXCHG */
+	case BPF_STX | BPF_ATOMIC | BPF_W:
+	case BPF_STX | BPF_ATOMIC | BPF_DW: {
+		const u8 r0 = bpf2a64[BPF_REG_0];
+		bool need_restore_dst = false;
+
+		if (imm == BPF_ADD && cpus_have_cap(ARM64_HAS_LSE_ATOMICS)) {
+			if (!off) {
+				reg = dst;
+			} else {
+				emit_a64_mov_i(1, tmp, off, ctx);
+				emit(A64_ADD(1, tmp, tmp, dst), ctx);
+				reg = tmp;
+			}
+			emit(A64_STADD(isdw, reg, src), ctx);
+			break;
+		}
+
 		if (!off) {
 			reg = dst;
+		} else if ((imm == (BPF_AND | BPF_FETCH) ||
+			    imm == (BPF_OR | BPF_FETCH)) && dst != src) {
+			emit_a64_mov_i(1, tmp, off, ctx);
+			emit(A64_ADD(1, dst, dst, tmp), ctx);
+			reg = dst;
+			need_restore_dst = true;
 		} else {
+			if ((imm == (BPF_AND | BPF_FETCH) ||
+			     imm == (BPF_OR | BPF_FETCH)) && dst == src)
+				return -EINVAL;
 			emit_a64_mov_i(1, tmp, off, ctx);
 			emit(A64_ADD(1, tmp, tmp, dst), ctx);
 			reg = tmp;
 		}
-		if (cpus_have_cap(ARM64_HAS_LSE_ATOMICS)) {
-			emit(A64_STADD(isdw, reg, src), ctx);
-		} else {
+
+		switch (imm) {
+		case BPF_ADD:
 			emit(A64_LDXR(isdw, tmp2, reg), ctx);
 			emit(A64_ADD(isdw, tmp2, tmp2, src), ctx);
 			emit(A64_STXR(isdw, tmp2, reg, tmp3), ctx);
 			jmp_offset = -3;
 			check_imm19(jmp_offset);
 			emit(A64_CBNZ(0, tmp3, jmp_offset), ctx);
+			break;
+		case BPF_AND:
+			emit(A64_LDXR(isdw, tmp2, reg), ctx);
+			emit(A64_AND(isdw, tmp2, tmp2, src), ctx);
+			emit(A64_STXR(isdw, tmp2, reg, tmp3), ctx);
+			jmp_offset = -3;
+			check_imm19(jmp_offset);
+			emit(A64_CBNZ(0, tmp3, jmp_offset), ctx);
+			break;
+		case BPF_OR:
+			emit(A64_LDXR(isdw, tmp2, reg), ctx);
+			emit(A64_ORR(isdw, tmp2, tmp2, src), ctx);
+			emit(A64_STXR(isdw, tmp2, reg, tmp3), ctx);
+			jmp_offset = -3;
+			check_imm19(jmp_offset);
+			emit(A64_CBNZ(0, tmp3, jmp_offset), ctx);
+			break;
+		case BPF_XOR:
+			emit(A64_LDXR(isdw, tmp2, reg), ctx);
+			emit(A64_EOR(isdw, tmp2, tmp2, src), ctx);
+			emit(A64_STXR(isdw, tmp2, reg, tmp3), ctx);
+			jmp_offset = -3;
+			check_imm19(jmp_offset);
+			emit(A64_CBNZ(0, tmp3, jmp_offset), ctx);
+			break;
+		case BPF_ADD | BPF_FETCH:
+			emit(A64_LDXR(isdw, tmp2, reg), ctx);
+			emit(A64_ADD(isdw, tmp2, tmp2, src), ctx);
+			emit(A64_STXR(isdw, tmp2, reg, tmp3), ctx);
+			jmp_offset = -3;
+			check_imm19(jmp_offset);
+			emit(A64_CBNZ(0, tmp3, jmp_offset), ctx);
+			emit(A64_SUB(isdw, src, tmp2, src), ctx);
+			break;
+		case BPF_XOR | BPF_FETCH:
+			emit(A64_LDXR(isdw, tmp2, reg), ctx);
+			emit(A64_EOR(isdw, tmp2, tmp2, src), ctx);
+			emit(A64_STXR(isdw, tmp2, reg, tmp3), ctx);
+			jmp_offset = -3;
+			check_imm19(jmp_offset);
+			emit(A64_CBNZ(0, tmp3, jmp_offset), ctx);
+			emit(A64_EOR(isdw, src, tmp2, src), ctx);
+			break;
+		case BPF_AND | BPF_FETCH:
+			emit(A64_LDXR(isdw, tmp2, reg), ctx);
+			emit(A64_AND(isdw, tmp3, tmp2, src), ctx);
+			emit(A64_STXR(isdw, tmp3, reg, tmp), ctx);
+			jmp_offset = -3;
+			check_imm19(jmp_offset);
+			emit(A64_CBNZ(0, tmp, jmp_offset), ctx);
+			emit(A64_MOV(isdw, src, tmp2), ctx);
+			break;
+		case BPF_OR | BPF_FETCH:
+			emit(A64_LDXR(isdw, tmp2, reg), ctx);
+			emit(A64_ORR(isdw, tmp3, tmp2, src), ctx);
+			emit(A64_STXR(isdw, tmp3, reg, tmp), ctx);
+			jmp_offset = -3;
+			check_imm19(jmp_offset);
+			emit(A64_CBNZ(0, tmp, jmp_offset), ctx);
+			emit(A64_MOV(isdw, src, tmp2), ctx);
+			break;
+		case BPF_XCHG:
+			emit(A64_LDXR(isdw, tmp2, reg), ctx);
+			emit(A64_STXR(isdw, src, reg, tmp3), ctx);
+			jmp_offset = -2;
+			check_imm19(jmp_offset);
+			emit(A64_CBNZ(0, tmp3, jmp_offset), ctx);
+			emit(A64_MOV(isdw, src, tmp2), ctx);
+			break;
+		case BPF_CMPXCHG:
+			emit(A64_LDXR(isdw, tmp2, reg), ctx);
+			emit(A64_CMP(isdw, tmp2, r0), ctx);
+			emit(A64_B_(A64_COND_NE, 3), ctx);
+			emit(A64_STXR(isdw, src, reg, tmp3), ctx);
+			jmp_offset = -4;
+			check_imm19(jmp_offset);
+			emit(A64_CBNZ(0, tmp3, jmp_offset), ctx);
+			emit(A64_MOV(isdw, r0, tmp2), ctx);
+			break;
+		default:
+			pr_err_once("unknown atomic op %02x\\n", imm);
+			return -EINVAL;
+		}
+
+		if (need_restore_dst) {
+			emit_a64_mov_i(1, tmp, off, ctx);
+			emit(A64_SUB(1, dst, dst, tmp), ctx);
 		}
 		break;
+	}
 
 	default:
 		pr_err_once("unknown opcode %02x\n", code);

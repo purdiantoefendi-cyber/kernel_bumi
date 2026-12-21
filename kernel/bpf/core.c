@@ -1679,13 +1679,35 @@ out:
 	LDST(DW, u64)
 #undef LDST
 
-	STX_XADD_W: /* lock xadd *(u32 *)(dst_reg + off16) += src_reg */
-		atomic_add((u32) SRC, (atomic_t *)(unsigned long)
-			   (DST + insn->off));
+	STX_XADD_W: /* BPF_ATOMIC 32-bit */
+		switch (insn->imm) {
+		case BPF_ADD: atomic_add((u32) SRC, (atomic_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_ADD | BPF_FETCH: SRC = (u32) atomic_fetch_add((u32) SRC, (atomic_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_AND: atomic_and((u32) SRC, (atomic_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_AND | BPF_FETCH: SRC = (u32) atomic_fetch_and((u32) SRC, (atomic_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_OR: atomic_or((u32) SRC, (atomic_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_OR | BPF_FETCH: SRC = (u32) atomic_fetch_or((u32) SRC, (atomic_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_XOR: atomic_xor((u32) SRC, (atomic_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_XOR | BPF_FETCH: SRC = (u32) atomic_fetch_xor((u32) SRC, (atomic_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_XCHG: SRC = (u32) atomic_xchg((atomic_t *)(unsigned long)(DST + insn->off), (u32) SRC); break;
+		case BPF_CMPXCHG: BPF_R0 = (u32) atomic_cmpxchg((atomic_t *)(unsigned long)(DST + insn->off), (u32) BPF_R0, (u32) SRC); break;
+		default: goto default_label;
+		}
 		CONT;
-	STX_XADD_DW: /* lock xadd *(u64 *)(dst_reg + off16) += src_reg */
-		atomic64_add((u64) SRC, (atomic64_t *)(unsigned long)
-			     (DST + insn->off));
+	STX_XADD_DW: /* BPF_ATOMIC 64-bit */
+		switch (insn->imm) {
+		case BPF_ADD: atomic64_add((u64) SRC, (atomic64_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_ADD | BPF_FETCH: SRC = (u64) atomic64_fetch_add((u64) SRC, (atomic64_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_AND: atomic64_and((u64) SRC, (atomic64_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_AND | BPF_FETCH: SRC = (u64) atomic64_fetch_and((u64) SRC, (atomic64_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_OR: atomic64_or((u64) SRC, (atomic64_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_OR | BPF_FETCH: SRC = (u64) atomic64_fetch_or((u64) SRC, (atomic64_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_XOR: atomic64_xor((u64) SRC, (atomic64_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_XOR | BPF_FETCH: SRC = (u64) atomic64_fetch_xor((u64) SRC, (atomic64_t *)(unsigned long)(DST + insn->off)); break;
+		case BPF_XCHG: SRC = (u64) atomic64_xchg((atomic64_t *)(unsigned long)(DST + insn->off), (u64) SRC); break;
+		case BPF_CMPXCHG: BPF_R0 = (u64) atomic64_cmpxchg((atomic64_t *)(unsigned long)(DST + insn->off), (u64) BPF_R0, (u64) SRC); break;
+		default: goto default_label;
+		}
 		CONT;
 
 	default_label:
