@@ -6556,14 +6556,15 @@ static void migrate_tasks(struct rq *dead_rq, struct rq_flags *rf)
 		 * There's this thread running, bail when that's the only
 		 * remaining thread:
 		 */
-		if (rq->nr_running == 1)
+		if (rq->nr_running <= 1)
 			break;
 
 		/*
 		 * pick_next_task() assumes pinned rq->lock:
 		 */
 		next = pick_next_task(rq, &fake_task, rf);
-		BUG_ON(!next);
+		if (!next || next == rq->idle)
+			break;
 		put_prev_task(rq, next);
 
 		/*
@@ -6788,7 +6789,7 @@ int sched_cpu_dying(unsigned int cpu)
 		set_rq_offline(rq);
 	}
 	migrate_tasks(rq, &rf);
-	BUG_ON(rq->nr_running != 1);
+	WARN_ON(rq->nr_running > 1);
 	rq_unlock_irqrestore(rq, &rf);
 
 	calc_load_migrate(rq);
