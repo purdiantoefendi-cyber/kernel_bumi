@@ -12,6 +12,13 @@ extern struct static_key_false susfs_is_fake_cmdline_or_bootconfig_buffer_set;
 extern void susfs_spoof_cmdline_or_bootconfig(struct seq_file *m);
 #endif
 
+enum {
+	FLAG_DELETE = 0,
+	FLAG_REPLACE,
+};
+
+static char new_command_line[COMMAND_LINE_SIZE];
+
 static int cmdline_proc_show(struct seq_file *m, void *v)
 {
 #ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
@@ -25,13 +32,6 @@ static int cmdline_proc_show(struct seq_file *m, void *v)
 	seq_putc(m, '\n');
 	return 0;
 }
-
-enum {
-	FLAG_DELETE = 0,
-	FLAG_REPLACE,
-};
-
-static char new_command_line[COMMAND_LINE_SIZE];
 
 static int process_flag(int replace, const char *flag, const char *new_var)
 {
