@@ -104,8 +104,8 @@ static int process_flag(int replace, const char *flag, const char *new_var)
 #endif
 
 static int __init proc_cmdline_init(void)
-#ifdef CONFIG_PROC_CMDLINE_SPOOF
 {
+#ifdef CONFIG_PROC_CMDLINE_SPOOF
 	strlcpy(new_command_line, saved_command_line, COMMAND_LINE_SIZE);
 
 	/*
