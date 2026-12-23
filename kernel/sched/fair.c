@@ -10948,7 +10948,8 @@ unlock:
 
 void nohz_balance_exit_idle(struct rq *rq)
 {
-	SCHED_WARN_ON(rq != this_rq());
+	if (unlikely(rq != this_rq() && cpu_online(rq->cpu)))
+		SCHED_WARN_ON(1);
 
 	if (likely(!rq->nohz_tick_stopped))
 		return;
@@ -10957,7 +10958,8 @@ void nohz_balance_exit_idle(struct rq *rq)
 	cpumask_clear_cpu(rq->cpu, nohz.idle_cpus_mask);
 	atomic_dec(&nohz.nr_cpus);
 
-	set_cpu_sd_state_busy(rq->cpu);
+	if (likely(rq == this_rq()))
+		set_cpu_sd_state_busy(rq->cpu);
 }
 
 static void set_cpu_sd_state_idle(int cpu)
