@@ -17,6 +17,15 @@ config PRINTK_TIME
 	  The behavior is also controlled by the kernel command line
 	  parameter printk.time=1. See Documentation/admin-guide/kernel-parameters.rst
 
+config PRINTK_DEVKMSG_ON
+	bool "Disable /dev/kmsg ratelimiting by default"
+	depends on PRINTK
+	default n
+	help
+	  Set the default printk.devkmsg mode to "on" (unratelimited) at boot
+	  so early userspace logs such as NetBpfLoad/bpfloader are not
+	  suppressed in console-ramoops.
+
 config CONSOLE_LOGLEVEL_DEFAULT
 	int "Default console loglevel (1-15)"
 	range 1 15

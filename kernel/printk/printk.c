@@ -106,7 +106,11 @@ enum devkmsg_log_masks {
 /* Keep both the 'on' and 'off' bits clear, i.e. ratelimit by default: */
 #define DEVKMSG_LOG_MASK_DEFAULT	0
 
+#ifdef CONFIG_PRINTK_DEVKMSG_ON
+static unsigned int __read_mostly devkmsg_log = DEVKMSG_LOG_MASK_ON;
+#else
 static unsigned int __read_mostly devkmsg_log = DEVKMSG_LOG_MASK_DEFAULT;
+#endif
 
 static int __control_devkmsg(char *str)
 {
@@ -154,7 +158,11 @@ static int __init control_devkmsg(char *str)
 }
 __setup("printk.devkmsg=", control_devkmsg);
 
+#ifdef CONFIG_PRINTK_DEVKMSG_ON
+char devkmsg_log_str[DEVKMSG_STR_MAX_SIZE] = "on";
+#else
 char devkmsg_log_str[DEVKMSG_STR_MAX_SIZE] = "ratelimit";
+#endif
 
 int devkmsg_sysctl_set_loglvl(struct ctl_table *table, int write,
 			      void *buffer, size_t *lenp, loff_t *ppos)
