@@ -83,6 +83,26 @@ config FAKE_UNAME_6_12
 
 endchoice
 
+config FAKE_UNAME_BPFLOADER
+	string "Fake uname release for bpfloader (empty=global, none=off)"
+	depends on !FAKE_UNAME_NONE
+	default ""
+
+config FAKE_UNAME_NETBPFLOAD
+	string "Fake uname release for netbpfload (empty=global, none=off)"
+	depends on !FAKE_UNAME_NONE
+	default ""
+
+config FAKE_UNAME_NETD
+	string "Fake uname release for netd (empty=global, none=off)"
+	depends on !FAKE_UNAME_NONE
+	default ""
+
+config FAKE_UNAME_UPROBESTATS
+	string "Fake uname release for uprobestats (empty=global, none=off)"
+	depends on !FAKE_UNAME_NONE
+	default ""
+
 config CC_HAS_ASM_GOTO
 	def_bool $(success,$(srctree)/scripts/gcc-goto.sh $(CC))
 

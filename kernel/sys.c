@@ -1293,13 +1293,28 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 #endif
 
 #ifndef CONFIG_FAKE_UNAME_NONE
-	if (!strncmp(current->comm, "bpfloader", 9) ||
-	    !strncmp(current->comm, "netbpfload", 10) ||
-	    !strncmp(current->comm, "netd", 4) ||
-	    !strncmp(current->comm, "uprobestats", 11)) {
-		strlcpy(tmp.release, FAKE_UNAME, sizeof(tmp.release));
-		pr_debug("fake uname: %s/%d release=%s\n",
-			 current->comm, current->pid, tmp.release);
+	{
+		const char *fake_release = NULL;
+
+		if (!strncmp(current->comm, "bpfloader", 9))
+			fake_release = CONFIG_FAKE_UNAME_BPFLOADER[0] ?
+				CONFIG_FAKE_UNAME_BPFLOADER : FAKE_UNAME;
+		else if (!strncmp(current->comm, "netbpfload", 10))
+			fake_release = CONFIG_FAKE_UNAME_NETBPFLOAD[0] ?
+				CONFIG_FAKE_UNAME_NETBPFLOAD : FAKE_UNAME;
+		else if (!strncmp(current->comm, "netd", 4))
+			fake_release = CONFIG_FAKE_UNAME_NETD[0] ?
+				CONFIG_FAKE_UNAME_NETD : FAKE_UNAME;
+		else if (!strncmp(current->comm, "uprobestats", 11))
+			fake_release = CONFIG_FAKE_UNAME_UPROBESTATS[0] ?
+				CONFIG_FAKE_UNAME_UPROBESTATS : FAKE_UNAME;
+
+		if (fake_release && strcmp(fake_release, "none")) {
+			strlcpy(tmp.release, fake_release, sizeof(tmp.release));
+			pr_info_ratelimited("fake uname: %s/%d release=%s\n",
+					    current->comm, current->pid,
+					    tmp.release);
+		}
 	}
 #endif
 
