@@ -12,12 +12,14 @@ extern struct static_key_false susfs_is_fake_cmdline_or_bootconfig_buffer_set;
 extern void susfs_spoof_cmdline_or_bootconfig(struct seq_file *m);
 #endif
 
+#ifdef CONFIG_PROC_CMDLINE_SPOOF
 enum {
 	FLAG_DELETE = 0,
 	FLAG_REPLACE,
 };
 
 static char new_command_line[COMMAND_LINE_SIZE];
+#endif
 
 static int cmdline_proc_show(struct seq_file *m, void *v)
 {
@@ -28,11 +30,16 @@ static int cmdline_proc_show(struct seq_file *m, void *v)
 		return 0;
 	}
 #endif
+#ifdef CONFIG_PROC_CMDLINE_SPOOF
 	seq_puts(m, new_command_line);
+#else
+	seq_puts(m, saved_command_line);
+#endif
 	seq_putc(m, '\n');
 	return 0;
 }
 
+#ifdef CONFIG_PROC_CMDLINE_SPOOF
 static int process_flag(int replace, const char *flag, const char *new_var)
 {
 	char *start_flag, *end_flag, *next_flag;
@@ -94,7 +101,10 @@ static int process_flag(int replace, const char *flag, const char *new_var)
 	return ret;
 }
 
+#endif
+
 static int __init proc_cmdline_init(void)
+#ifdef CONFIG_PROC_CMDLINE_SPOOF
 {
 	strlcpy(new_command_line, saved_command_line, COMMAND_LINE_SIZE);
 
@@ -107,6 +117,7 @@ static int __init proc_cmdline_init(void)
 	process_flag(FLAG_REPLACE, "androidboot.flash.locked=", "1");
 	process_flag(FLAG_REPLACE, "androidboot.veritymode=", "enforcing");
 	process_flag(FLAG_REPLACE, "androidboot.vbmeta.device_state=", "locked");
+#endif
 
 	proc_create_single("cmdline", 0, NULL, cmdline_proc_show);
 	return 0;

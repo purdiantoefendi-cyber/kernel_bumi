@@ -103,3 +103,12 @@ config PROC_UID
 	depends on PROC_FS && RT_MUTEXES
 	help
 	Provides aggregated per-uid information under /proc/uid.
+
+config PROC_CMDLINE_SPOOF
+	bool "Spoof bootloader flags in /proc/cmdline"
+	depends on PROC_FS
+	default n
+	help
+	  Replace unlocked bootloader flags exposed via /proc/cmdline
+	  (verifiedbootstate, boot_recovery, flash.locked, veritymode,
+	  vbmeta.device_state) with locked values.
