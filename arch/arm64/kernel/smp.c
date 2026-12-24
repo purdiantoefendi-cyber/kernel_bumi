@@ -128,6 +128,7 @@ int __cpu_up(unsigned int cpu, struct task_struct *idle)
 	/*
 	 * Now bring the CPU into our world.
 	 */
+	reinit_completion(&cpu_running);
 	ret = boot_secondary(cpu, idle);
 	if (ret == 0) {
 		/*
@@ -137,6 +138,7 @@ int __cpu_up(unsigned int cpu, struct task_struct *idle)
 		 */
 		wait_for_completion_timeout(&cpu_running,
 					    msecs_to_jiffies(5000));
+		smp_rmb();
 
 		if (!cpu_online(cpu)) {
 			pr_crit("CPU%u: failed to come online\n", cpu);
@@ -231,6 +233,9 @@ asmlinkage notrace void secondary_start_kernel(void)
 	 * Enable GIC and timers.
 	 */
 	notify_cpu_starting(cpu);
+	if (unlikely(preempt_count() != 1))
+		pr_err("CPU%u: preempt_count mismatch after notify_cpu_starting: 0x%x\n",
+		       cpu, preempt_count());
 
 	store_cpu_topology(cpu);
 	numa_add_cpu(cpu);
@@ -248,6 +253,9 @@ asmlinkage notrace void secondary_start_kernel(void)
 	complete(&cpu_running);
 
 	local_daif_restore(DAIF_PROCCTX);
+	if (unlikely(preempt_count() != 1))
+		pr_err("CPU%u: preempt_count mismatch before cpu_startup_entry: 0x%x\n",
+		       cpu, preempt_count());
 
 	/*
 	 * OK, it's off to the idle thread for us
