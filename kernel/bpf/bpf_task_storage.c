@@ -17,6 +17,8 @@
 #include <linux/sched.h>
 #include <linux/sched/task.h>
 #include <uapi/linux/btf.h>
+#include <linux/filter.h>
+#include <linux/slab.h>
 
 DEFINE_BPF_STORAGE_CACHE(task_cache);
 
