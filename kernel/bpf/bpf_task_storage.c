@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Copyright (c) 2019 Facebook
+ * Copyright (c) 2020 Facebook
  * Copyright 2020 Google LLC.
- * Backported for Linux 4.19 / 5.10 BPF local storage subsystem
  */
+
+#include <linux/pid.h>
+#include <linux/sched.h>
 #include <linux/rculist.h>
 #include <linux/list.h>
 #include <linux/hash.h>
@@ -11,47 +13,23 @@
 #include <linux/spinlock.h>
 #include <linux/bpf.h>
 #include <linux/bpf_local_storage.h>
-#include <linux/btf_ids.h>
-#include <linux/pid.h>
-#include <linux/preempt.h>
-#include <linux/sched.h>
-#include <linux/sched/task.h>
-#include <uapi/linux/btf.h>
 #include <linux/filter.h>
-#include <linux/slab.h>
+#include <uapi/linux/btf.h>
+#include <linux/bpf_lsm.h>
+#include <linux/btf_ids.h>
+#include <linux/fdtable.h>
 
 DEFINE_BPF_STORAGE_CACHE(task_cache);
-
-static DEFINE_PER_CPU(int, bpf_task_storage_busy);
-
-static void bpf_task_storage_lock(void)
-{
-	migrate_disable();
-	this_cpu_inc(bpf_task_storage_busy);
-}
-
-static void bpf_task_storage_unlock(void)
-{
-	this_cpu_dec(bpf_task_storage_busy);
-	migrate_enable();
-}
-
-static bool bpf_task_storage_trylock(void)
-{
-	migrate_disable();
-	if (unlikely(this_cpu_inc_return(bpf_task_storage_busy) != 1)) {
-		this_cpu_dec(bpf_task_storage_busy);
-		migrate_enable();
-		return false;
-	}
-	return true;
-}
 
 static struct bpf_local_storage __rcu **task_storage_ptr(void *owner)
 {
 	struct task_struct *task = owner;
+	struct bpf_storage_blob *bsb;
 
-	return &task->bpf_storage;
+	bsb = bpf_task(task);
+	if (!bsb)
+		return NULL;
+	return &bsb->storage;
 }
 
 static struct bpf_local_storage_data *
@@ -60,8 +38,13 @@ task_storage_lookup(struct task_struct *task, struct bpf_map *map,
 {
 	struct bpf_local_storage *task_storage;
 	struct bpf_local_storage_map *smap;
+	struct bpf_storage_blob *bsb;
 
-	task_storage = rcu_dereference(task->bpf_storage);
+	bsb = bpf_task(task);
+	if (!bsb)
+		return NULL;
+
+	task_storage = rcu_dereference(bsb->storage);
 	if (!task_storage)
 		return NULL;
 
@@ -74,17 +57,35 @@ void bpf_task_storage_free(struct task_struct *task)
 	struct bpf_local_storage_elem *selem;
 	struct bpf_local_storage *local_storage;
 	bool free_task_storage = false;
+	struct bpf_storage_blob *bsb;
 	struct hlist_node *n;
 
+	bsb = bpf_task(task);
+	if (!bsb)
+		return;
+
 	rcu_read_lock();
-	local_storage = rcu_dereference(task->bpf_storage);
+
+	local_storage = rcu_dereference(bsb->storage);
 	if (!local_storage) {
 		rcu_read_unlock();
 		return;
 	}
 
+	/* Neither the bpf_prog nor the bpf-map's syscall
+	 * could be modifying the local_storage->list now.
+	 * Thus, no elem can be added-to or deleted-from the
+	 * local_storage->list by the bpf_prog or by the bpf-map's syscall.
+	 *
+	 * It is racing with bpf_local_storage_map_free() alone
+	 * when unlinking elem from the local_storage->list and
+	 * the map's bucket->list.
+	 */
 	raw_spin_lock_bh(&local_storage->lock);
 	hlist_for_each_entry_safe(selem, n, &local_storage->list, snode) {
+		/* Always unlink from map before unlinking from
+		 * local_storage.
+		 */
 		bpf_selem_unlink_map(selem);
 		free_task_storage = bpf_selem_unlink_storage_nolock(
 			local_storage, selem, false);
@@ -92,8 +93,75 @@ void bpf_task_storage_free(struct task_struct *task)
 	raw_spin_unlock_bh(&local_storage->lock);
 	rcu_read_unlock();
 
+	/* free_task_storage should always be true as long as
+	 * local_storage->list was non-empty.
+	 */
 	if (free_task_storage)
 		kfree_rcu(local_storage, rcu);
+}
+
+static void *bpf_pid_task_storage_lookup_elem(struct bpf_map *map, void *key)
+{
+	struct bpf_local_storage_data *sdata;
+	struct task_struct *task;
+	unsigned int f_flags;
+	struct pid *pid;
+	int fd, err;
+
+	fd = *(int *)key;
+	pid = pidfd_get_pid(fd, &f_flags);
+	if (IS_ERR(pid))
+		return ERR_CAST(pid);
+
+	/* We should be in an RCU read side critical section, it should be safe
+	 * to call pid_task.
+	 */
+	WARN_ON_ONCE(!rcu_read_lock_held());
+	task = pid_task(pid, PIDTYPE_PID);
+	if (!task) {
+		err = -ENOENT;
+		goto out;
+	}
+
+	sdata = task_storage_lookup(task, map, true);
+	put_pid(pid);
+	return sdata ? sdata->data : NULL;
+out:
+	put_pid(pid);
+	return ERR_PTR(err);
+}
+
+static int bpf_pid_task_storage_update_elem(struct bpf_map *map, void *key,
+					    void *value, u64 map_flags)
+{
+	struct bpf_local_storage_data *sdata;
+	struct task_struct *task;
+	unsigned int f_flags;
+	struct pid *pid;
+	int fd, err;
+
+	fd = *(int *)key;
+	pid = pidfd_get_pid(fd, &f_flags);
+	if (IS_ERR(pid))
+		return PTR_ERR(pid);
+
+	/* We should be in an RCU read side critical section, it should be safe
+	 * to call pid_task.
+	 */
+	WARN_ON_ONCE(!rcu_read_lock_held());
+	task = pid_task(pid, PIDTYPE_PID);
+	if (!task || !task_storage_ptr(task)) {
+		err = -ENOENT;
+		goto out;
+	}
+
+	sdata = bpf_local_storage_update(
+		task, (struct bpf_local_storage_map *)map, value, map_flags);
+
+	err = PTR_ERR_OR_ZERO(sdata);
+out:
+	put_pid(pid);
+	return err;
 }
 
 static int task_storage_delete(struct task_struct *task, struct bpf_map *map)
@@ -105,128 +173,81 @@ static int task_storage_delete(struct task_struct *task, struct bpf_map *map)
 		return -ENOENT;
 
 	bpf_selem_unlink(SELEM(sdata));
+
 	return 0;
-}
-
-static void *bpf_pid_task_storage_lookup_elem(struct bpf_map *map, void *key)
-{
-	struct bpf_local_storage_data *sdata;
-	struct task_struct *task;
-	struct pid *pid;
-	int fd;
-
-	fd = *(int *)key;
-	pid = find_get_pid(fd);
-	if (!pid)
-		return ERR_PTR(-ENOENT);
-
-	task = get_pid_task(pid, PIDTYPE_PID);
-	put_pid(pid);
-	if (!task)
-		return ERR_PTR(-ENOENT);
-
-	bpf_task_storage_lock();
-	sdata = task_storage_lookup(task, map, true);
-	bpf_task_storage_unlock();
-	put_task_struct(task);
-	return sdata ? sdata->data : NULL;
-}
-
-static int bpf_pid_task_storage_update_elem(struct bpf_map *map, void *key,
-					    void *value, u64 map_flags)
-{
-	struct bpf_local_storage_data *sdata;
-	struct task_struct *task;
-	struct pid *pid;
-	int fd;
-
-	fd = *(int *)key;
-	pid = find_get_pid(fd);
-	if (!pid)
-		return -ENOENT;
-
-	task = get_pid_task(pid, PIDTYPE_PID);
-	put_pid(pid);
-	if (!task)
-		return -ENOENT;
-
-	bpf_task_storage_lock();
-	sdata = bpf_local_storage_update(task,
-					 (struct bpf_local_storage_map *)map,
-					 value, map_flags);
-	bpf_task_storage_unlock();
-	put_task_struct(task);
-	return PTR_ERR_OR_ZERO(sdata);
 }
 
 static int bpf_pid_task_storage_delete_elem(struct bpf_map *map, void *key)
 {
 	struct task_struct *task;
+	unsigned int f_flags;
 	struct pid *pid;
 	int fd, err;
 
 	fd = *(int *)key;
-	pid = find_get_pid(fd);
-	if (!pid)
-		return -ENOENT;
+	pid = pidfd_get_pid(fd, &f_flags);
+	if (IS_ERR(pid))
+		return PTR_ERR(pid);
 
-	task = get_pid_task(pid, PIDTYPE_PID);
-	put_pid(pid);
-	if (!task)
-		return -ENOENT;
+	/* We should be in an RCU read side critical section, it should be safe
+	 * to call pid_task.
+	 */
+	WARN_ON_ONCE(!rcu_read_lock_held());
+	task = pid_task(pid, PIDTYPE_PID);
+	if (!task) {
+		err = -ENOENT;
+		goto out;
+	}
 
-	bpf_task_storage_lock();
 	err = task_storage_delete(task, map);
-	bpf_task_storage_unlock();
-	put_task_struct(task);
+out:
+	put_pid(pid);
 	return err;
 }
 
-BPF_CALL_4(bpf_task_storage_get, struct bpf_map *, map,
-	   struct task_struct *, task, void *, value, u64, flags)
+BPF_CALL_4(bpf_task_storage_get, struct bpf_map *, map, struct task_struct *,
+	   task, void *, value, u64, flags)
 {
 	struct bpf_local_storage_data *sdata;
 
 	if (flags & ~(BPF_LOCAL_STORAGE_GET_F_CREATE))
 		return (unsigned long)NULL;
 
-	if (!task || !bpf_task_storage_trylock())
+	/* explicitly check that the task_storage_ptr is not
+	 * NULL as task_storage_lookup returns NULL in this case and
+	 * bpf_local_storage_update expects the owner to have a
+	 * valid storage pointer.
+	 */
+	if (!task_storage_ptr(task))
 		return (unsigned long)NULL;
 
 	sdata = task_storage_lookup(task, map, true);
 	if (sdata)
-		goto unlock;
+		return (unsigned long)sdata->data;
 
-	if (flags & BPF_LOCAL_STORAGE_GET_F_CREATE)
+	/* This helper must only be called from places where the lifetime of the task
+	 * is guaranteed. Either by being refcounted or by being protected
+	 * by an RCU read-side critical section.
+	 */
+	if (flags & BPF_LOCAL_STORAGE_GET_F_CREATE) {
 		sdata = bpf_local_storage_update(
 			task, (struct bpf_local_storage_map *)map, value,
 			BPF_NOEXIST);
+		return IS_ERR(sdata) ? (unsigned long)NULL :
+					     (unsigned long)sdata->data;
+	}
 
-unlock:
-	bpf_task_storage_unlock();
-	return IS_ERR_OR_NULL(sdata) ? (unsigned long)NULL :
-				     (unsigned long)sdata->data;
+	return (unsigned long)NULL;
 }
 
-BPF_CALL_2(bpf_task_storage_delete, struct bpf_map *, map,
-	   struct task_struct *, task)
+BPF_CALL_2(bpf_task_storage_delete, struct bpf_map *, map, struct task_struct *,
+	   task)
 {
-	int ret;
-
-	if (!task)
-		return -EINVAL;
-
-	if (!bpf_task_storage_trylock())
-		return -EBUSY;
-
-	ret = task_storage_delete(task, map);
-	bpf_task_storage_unlock();
-	return ret;
-}
-
-BPF_CALL_0(bpf_get_current_task_btf)
-{
-	return (unsigned long)current;
+	/* This helper must only be called from places where the lifetime of the task
+	 * is guaranteed. Either by being refcounted or by being protected
+	 * by an RCU read-side critical section.
+	 */
+	return task_storage_delete(task, map);
 }
 
 static int notsupp_get_next_key(struct bpf_map *map, void *key, void *next_key)
@@ -274,28 +295,21 @@ const struct bpf_map_ops task_storage_map_ops = {
 BTF_ID_LIST_SINGLE(bpf_task_storage_btf_ids, struct, task_struct)
 
 const struct bpf_func_proto bpf_task_storage_get_proto = {
-	.func		= bpf_task_storage_get,
-	.gpl_only	= false,
-	.ret_type	= RET_PTR_TO_MAP_VALUE_OR_NULL,
-	.arg1_type	= ARG_CONST_MAP_PTR,
-	.arg2_type	= ARG_PTR_TO_BTF_ID,
-	.arg2_btf_id	= &bpf_task_storage_btf_ids[0],
-	.arg3_type	= ARG_PTR_TO_MAP_VALUE_OR_NULL,
-	.arg4_type	= ARG_ANYTHING,
+	.func = bpf_task_storage_get,
+	.gpl_only = false,
+	.ret_type = RET_PTR_TO_MAP_VALUE_OR_NULL,
+	.arg1_type = ARG_CONST_MAP_PTR,
+	.arg2_type = ARG_PTR_TO_BTF_ID,
+	.arg2_btf_id = &bpf_task_storage_btf_ids[0],
+	.arg3_type = ARG_PTR_TO_MAP_VALUE_OR_NULL,
+	.arg4_type = ARG_ANYTHING,
 };
 
 const struct bpf_func_proto bpf_task_storage_delete_proto = {
-	.func		= bpf_task_storage_delete,
-	.gpl_only	= false,
-	.ret_type	= RET_INTEGER,
-	.arg1_type	= ARG_CONST_MAP_PTR,
-	.arg2_type	= ARG_PTR_TO_BTF_ID,
-	.arg2_btf_id	= &bpf_task_storage_btf_ids[0],
-};
-
-const struct bpf_func_proto bpf_get_current_task_btf_proto = {
-	.func		= bpf_get_current_task_btf,
-	.gpl_only	= true,
-	.ret_type	= RET_PTR_TO_BTF_ID_OR_NULL,
-	.ret_btf_id	= (int *)&bpf_task_storage_btf_ids[0],
+	.func = bpf_task_storage_delete,
+	.gpl_only = false,
+	.ret_type = RET_INTEGER,
+	.arg1_type = ARG_CONST_MAP_PTR,
+	.arg2_type = ARG_PTR_TO_BTF_ID,
+	.arg2_btf_id = &bpf_task_storage_btf_ids[0],
 };
