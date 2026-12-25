@@ -1,3 +1,4 @@
+#include <linux/uaccess.h>
 // SPDX-License-Identifier: GPL-2.0-only
 /* Copyright (c) 2011-2014 PLUMgrid, http://plumgrid.com
  */
@@ -357,6 +358,7 @@ void bpf_map_init_from_attr(struct bpf_map *map, union bpf_attr *attr)
 	map->max_entries = attr->max_entries;
 	map->map_flags = bpf_map_flags_retain_permanent(attr->map_flags);
 	map->numa_node = bpf_map_attr_numa_node(attr);
+	map->map_extra = attr->map_extra;
 }
 
 static int bpf_charge_memlock(struct user_struct *user, u32 pages)
@@ -807,7 +809,7 @@ static int map_check_btf(struct bpf_map *map, const struct btf *btf,
 	return ret;
 }
 
-#define BPF_MAP_CREATE_LAST_FIELD btf_vmlinux_value_type_id
+#define BPF_MAP_CREATE_LAST_FIELD map_extra
 /* called via syscall */
 static int map_create(union bpf_attr *attr)
 {
@@ -2059,6 +2061,7 @@ bpf_prog_load_check_attach(enum bpf_prog_type prog_type,
 		if (expected_attach_type == BPF_SK_LOOKUP)
 			return 0;
 		return -EINVAL;
+	case BPF_PROG_TYPE_SYSCALL:
 	case BPF_PROG_TYPE_EXT:
 		if (expected_attach_type)
 			return -EINVAL;
@@ -4388,7 +4391,112 @@ out_prog_put:
 	return ret;
 }
 
+static int __bpf_syscall_do(int cmd, union bpf_attr __user *uattr, unsigned int size);
+
+static int bpf_prog_test_run_syscall(struct bpf_prog *prog,
+				     const union bpf_attr *kattr,
+				     union bpf_attr __user *uattr)
+{
+	void __user *ctx_in = u64_to_user_ptr(kattr->test.ctx_in);
+	__u32 ctx_size_in = kattr->test.ctx_size_in;
+	void *ctx = NULL;
+	u32 retval;
+	int err = 0;
+
+	if (kattr->test.ctx_size_out || kattr->test.ctx_out ||
+	    kattr->test.data_in || kattr->test.data_out ||
+	    kattr->test.data_size_in || kattr->test.data_size_out ||
+	    kattr->test.repeat)
+		return -EINVAL;
+
+	if (ctx_size_in > PAGE_SIZE)
+		return -E2BIG;
+
+	if (ctx_size_in) {
+		ctx = kzalloc(ctx_size_in, GFP_USER);
+		if (!ctx)
+			return -ENOMEM;
+		if (copy_from_user(ctx, ctx_in, ctx_size_in)) {
+			err = -EFAULT;
+			goto out;
+		}
+	}
+
+	rcu_read_lock_trace();
+	retval = bpf_prog_run_pin_on_cpu(prog, ctx);
+	rcu_read_unlock_trace();
+
+	if (copy_to_user(&uattr->test.retval, &retval, sizeof(retval)))
+		err = -EFAULT;
+	if (ctx_size_in && !err &&
+	    copy_to_user(ctx_in, ctx, ctx_size_in))
+		err = -EFAULT;
+out:
+	kfree(ctx);
+	return err;
+}
+
+BPF_CALL_3(bpf_sys_bpf, int, cmd, union bpf_attr *, attr, unsigned int, attr_size)
+{
+	mm_segment_t old_fs;
+	int ret;
+
+	if (attr_size > PAGE_SIZE)
+		return -E2BIG;
+	old_fs = get_fs();
+	set_fs(KERNEL_DS);
+	ret = __bpf_syscall_do(cmd, (union bpf_attr __user *)attr, attr_size);
+	set_fs(old_fs);
+	return ret;
+}
+
+const struct bpf_func_proto bpf_sys_bpf_proto = {
+	.func		= bpf_sys_bpf,
+	.gpl_only	= false,
+	.ret_type	= RET_INTEGER,
+	.arg1_type	= ARG_ANYTHING,
+	.arg2_type	= ARG_PTR_TO_MEM,
+	.arg3_type	= ARG_CONST_SIZE,
+};
+
+static const struct bpf_func_proto *
+syscall_prog_func_proto(enum bpf_func_id func_id, const struct bpf_prog *prog)
+{
+	switch (func_id) {
+	case BPF_FUNC_sys_bpf:
+		return &bpf_sys_bpf_proto;
+	default:
+		return bpf_base_func_proto(func_id);
+	}
+}
+
+static bool syscall_prog_is_valid_access(int off, int size,
+					 enum bpf_access_type type,
+					 const struct bpf_prog *prog,
+					 struct bpf_insn_access_aux *info)
+{
+	if (off < 0 || off >= U16_MAX)
+		return false;
+	if (off % size != 0)
+		return false;
+	return true;
+}
+
+const struct bpf_prog_ops bpf_syscall_prog_ops = {
+	.test_run = bpf_prog_test_run_syscall,
+};
+
+const struct bpf_verifier_ops bpf_syscall_verifier_ops = {
+	.get_func_proto = syscall_prog_func_proto,
+	.is_valid_access = syscall_prog_is_valid_access,
+};
+
 SYSCALL_DEFINE3(bpf, int, cmd, union bpf_attr __user *, uattr, unsigned int, size)
+{
+	return __bpf_syscall_do(cmd, uattr, size);
+}
+
+static int __bpf_syscall_do(int cmd, union bpf_attr __user *uattr, unsigned int size)
 {
 	union bpf_attr attr;
 	int err;
