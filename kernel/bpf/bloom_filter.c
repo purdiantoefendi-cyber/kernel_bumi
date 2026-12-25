@@ -10,6 +10,7 @@
 #include <linux/jhash.h>
 #include <linux/log2.h>
 #include <linux/random.h>
+#include <linux/slab.h>
 
 #define BLOOM_CREATE_FLAG_MASK (BPF_F_NUMA_NODE | BPF_F_ZERO_SEED | BPF_F_ACCESS_MASK)
 
