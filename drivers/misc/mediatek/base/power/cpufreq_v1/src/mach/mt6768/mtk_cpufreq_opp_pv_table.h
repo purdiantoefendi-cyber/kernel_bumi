@@ -382,7 +382,7 @@ static unsigned int proTbl_v7[NR_FREQ * NR_MT_CPU_DVFS][ARRAY_COL_SIZE] = {
 	{ 1176, 48, 2, 1 },
 	{ 1057, 41, 2, 1 },
 	{  939, 34, 2, 1 },
-	{  850, 28, 2, 1 },
+	{  500, 24, 4, 1 },
 
 
 
@@ -447,7 +447,7 @@ static unsigned int FY_G75Tbl[NR_FREQ * NR_MT_CPU_DVFS][ARRAY_COL_SIZE] = {
 	{ 1176, 48, 2, 1 },
 	{ 1057, 41, 2, 1 },
 	{  939, 34, 2, 1 },
-	{  850, 28, 2, 1 },
+	{  500, 24, 4, 1 },
 
 
 
