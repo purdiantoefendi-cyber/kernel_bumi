@@ -1,4 +1,5 @@
 #
+subdir-ccflags-y += -O1 -fno-strict-aliasing -fno-delete-null-pointer-checks
 # Copyright (C) 2016 MediaTek Inc.
 #
 # This program is free software; you can redistribute it and/or modify

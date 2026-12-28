@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0
+subdir-ccflags-y += -O1 -fno-strict-aliasing -fno-delete-null-pointer-checks
 # Copyright (C) 2019 MediaTek Inc.
 
 
