@@ -74,19 +74,11 @@ SCHED_FEAT(WARN_DOUBLE_CLOCK, false)
  * rq lock and possibly create a large contention, sending an
  * IPI to that CPU and let that CPU push the RT task to where
  * it should go may be a better scenario.
- *
- * This is best for PREEMPT_RT, but for non-RT it can cause issues
- * when preemption is disabled for long periods of time. Have
- * it only default enabled for PREEMPT_RT.
  */
-# ifdef CONFIG_PREEMPT_RT
 SCHED_FEAT(RT_PUSH_IPI, true)
-# else
-SCHED_FEAT(RT_PUSH_IPI, false)
-# endif
 #endif
 
-SCHED_FEAT(RT_RUNTIME_SHARE, true)
+SCHED_FEAT(RT_RUNTIME_SHARE, false)
 SCHED_FEAT(LB_MIN, false)
 SCHED_FEAT(ATTACH_AGE_LOAD, true)
 
@@ -99,6 +91,11 @@ SCHED_FEAT(WA_BIAS, true)
  */
 SCHED_FEAT(UTIL_EST, true)
 SCHED_FEAT(UTIL_EST_FASTUP, true)
+
+/*
+ * Utilization clamping lazy update.
+ */
+SCHED_FEAT(UCLAMP_LAZY_UPDATE, false)
 
 /*
  * Fast pre-selection of CPU candidates for EAS.
@@ -118,11 +115,6 @@ SCHED_FEAT(SCHED_MTK_EAS, true)
 #else
 SCHED_FEAT(SCHED_MTK_EAS, false)
 #endif
-
-/*
- * Request max frequency from schedutil whenever a RT task is running.
- */
-SCHED_FEAT(SUGOV_RT_MAX_FREQ, false)
 
 /*
  * Apply schedtune boost hold to tasks of all sched classes.
