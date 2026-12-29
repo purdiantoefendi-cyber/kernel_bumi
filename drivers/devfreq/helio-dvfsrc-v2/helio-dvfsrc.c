@@ -71,6 +71,7 @@ void dvfsrc_sram_write(u32 offset, u32 val)
 	writel(val, DVFSRC_SRAM_REG(offset));
 }
 
+#ifndef CONFIG_MTK_QOS_FRAMEWORK
 u32 qos_sram_read(u32 offset)
 {
 	return dvfsrc_sram_read(offset);
@@ -80,6 +81,7 @@ void qos_sram_write(u32 offset, u32 val)
 {
 	dvfsrc_sram_write(offset, val);
 }
+#endif
 
 static void dvfsrc_set_sw_req(int data, int mask, int shift)
 {
