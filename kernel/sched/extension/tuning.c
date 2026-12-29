@@ -88,6 +88,11 @@ inline int task_orig_cpu_prefer(struct task_struct *task)
 {
 	return task->cpu_prefer;
 }
+
+__weak int task_cs_cpu_perfer(struct task_struct *task)
+{
+	return SCHED_PREFER_NONE;
+}
 /*
  * modify task's boost type
  * first priority is SCHED_ALL_BOOST.
