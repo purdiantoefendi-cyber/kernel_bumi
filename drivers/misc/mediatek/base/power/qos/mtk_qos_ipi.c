@@ -77,3 +77,7 @@ void qos_ipi_init(void)
 #endif
 }
 
+void qos_ipi_recv_init(void)
+{
+}
+
