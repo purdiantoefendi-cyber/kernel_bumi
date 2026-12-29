@@ -903,6 +903,11 @@ bool is_max_capacity_cpu(int cpu)
 	return capacity_orig_of(cpu) == SCHED_CAPACITY_SCALE;
 }
 
+__weak int update_eas_uclamp_min(int kicker, int cgroup_idx, int value)
+{
+	return 0;
+}
+
 static void task_rotate_work_func(struct work_struct *work)
 {
 	struct task_rotate_work *wr = container_of(work,
