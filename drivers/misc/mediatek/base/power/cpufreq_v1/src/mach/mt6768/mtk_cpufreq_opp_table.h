@@ -695,7 +695,7 @@
 #define CPU_DVFS_FREQ12_L_G75		1176000		/* KHz */
 #define CPU_DVFS_FREQ13_L_G75		1057000		/* KHz */
 #define CPU_DVFS_FREQ14_L_G75		939000		/* KHz */
-#define CPU_DVFS_FREQ15_L_G75		850000		/* KHz */
+#define CPU_DVFS_FREQ15_L_G75		500000		/* KHz */
 
 /* for DVFS OPP table CCI */
 #define CPU_DVFS_FREQ0_CCI_G75		1396000		/* KHz */
@@ -749,7 +749,7 @@
 #define CPU_DVFS_VOLT12_VPROC2_G75	 80000		/* 10uV */
 #define CPU_DVFS_VOLT13_VPROC2_G75	 75625		/* 10uV */
 #define CPU_DVFS_VOLT14_VPROC2_G75	 71250		/* 10uV */
-#define CPU_DVFS_VOLT15_VPROC2_G75	 67500		/* 10uV */
+#define CPU_DVFS_VOLT15_VPROC2_G75	 65000		/* 10uV */
 
 /* for DVFS OPP table CCI */
 #define CPU_DVFS_VOLT0_VPROC3_G75	108125		/* 10uV */
@@ -1110,7 +1110,7 @@ static struct mt_cpu_freq_method opp_tbl_method_L_G75[] = {
 	FP(2,	1),
 	FP(2,	1),
 	FP(2,	1),
-	FP(2,	1),
+	FP(4,	1),
 };
 
 static struct mt_cpu_freq_method opp_tbl_method_CCI_G75[] = {
