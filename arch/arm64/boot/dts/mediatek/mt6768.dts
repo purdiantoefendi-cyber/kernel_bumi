@@ -110,8 +110,8 @@ page_owner=on loop.max_part=7";
 		compatible = "operating-points-v2";
 		opp-shared;
 		opp0 {
-			opp-hz = /bits/ 64 <850000000>;
-			opp-microvolt = <675000>;
+			opp-hz = /bits/ 64 <500000000>;
+			opp-microvolt = <650000>;
 		};
 		opp1 {
 			opp-hz = /bits/ 64 <909000000>;
@@ -1355,7 +1355,7 @@ page_owner=on loop.max_part=7";
 			   1325 41 2 1
 			   1275 39 2 1
 			   1175 34 2 1
-			   1100 41 2 1
+			   1100 31 2 1
 			   1050 29 2 1
 			    999 27 2 1
 			    950 25 2 1
@@ -1379,7 +1379,7 @@ page_owner=on loop.max_part=7";
 			   1087 29 2 1
 			    998 25 2 1
 			    909 22 2 1
-			    850 19 2 1 >;
+			    500 16 4 1 >;
 
 		CCI-table = <1187 56 2 1
 			     1120 52 2 1
