@@ -3,11 +3,54 @@
  * Copyright (C) 2016 MediaTek Inc.
  */
 
+#include <linux/atomic.h>
+#include <linux/jiffies.h>
+#include <linux/suspend.h>
+
 #include "ccci_fsm_internal.h"
 
 #define POLLING_INTERVAL_TIME 15000
 #define POLLING_TIMEOUT 15
 #define FORCE_ASSERT_TIMEOUT 15000
+#define POLLER_RESUME_GRACE_MS 10000
+
+static atomic_t poller_in_suspend = ATOMIC_INIT(0);
+static unsigned long poller_resume_until;
+static struct ccci_fsm_poller *g_poller_ctl;
+
+static bool fsm_poller_pm_blocked(void)
+{
+	return atomic_read(&poller_in_suspend) ||
+		time_before(jiffies, READ_ONCE(poller_resume_until));
+}
+
+static int fsm_poller_pm_event(struct notifier_block *nb,
+	unsigned long event, void *data)
+{
+	switch (event) {
+	case PM_SUSPEND_PREPARE:
+	case PM_HIBERNATION_PREPARE:
+		atomic_set(&poller_in_suspend, 1);
+		if (g_poller_ctl)
+			wake_up(&g_poller_ctl->status_rx_wq);
+		break;
+	case PM_POST_SUSPEND:
+	case PM_POST_HIBERNATION:
+		WRITE_ONCE(poller_resume_until,
+			jiffies + msecs_to_jiffies(POLLER_RESUME_GRACE_MS));
+		/* Ensure grace deadline is visible before clearing suspend flag */
+		smp_wmb();
+		atomic_set(&poller_in_suspend, 0);
+		break;
+	default:
+		break;
+	}
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block fsm_poller_pm_nb = {
+	.notifier_call = fsm_poller_pm_event,
+};
 
 static int fsm_get_no_response_assert_type(struct ccci_fsm_poller *poller_ctl)
 {
@@ -85,7 +128,9 @@ static int fsm_poll_main(void *data)
 		if (md_state != READY
 			||
 			ccci_port_get_critical_user(poller_ctl->md_id,
-				CRIT_USR_MDLOG) != 1)
+				CRIT_USR_MDLOG) != 1
+			||
+			fsm_poller_pm_blocked())
 			goto next;
 		poller_ctl->poller_state = FSM_POLLER_WAITING_RESPONSE;
 		poller_ctl->latest_poll_start_time = local_clock();
@@ -94,10 +139,16 @@ static int fsm_poll_main(void *data)
 		CCCI_NORMAL_LOG(poller_ctl->md_id, FSM,
 				"poll MD status send msg %d\n", ret);
 		ret = wait_event_timeout(poller_ctl->status_rx_wq,
-		poller_ctl->poller_state == FSM_POLLER_RECEIVED_RESPONSE,
+		poller_ctl->poller_state == FSM_POLLER_RECEIVED_RESPONSE ||
+		atomic_read(&poller_in_suspend),
 		POLLING_TIMEOUT * HZ);
 		CCCI_NORMAL_LOG(poller_ctl->md_id, FSM,
 			"poll MD status wait done %d\n", ret);
+		if (fsm_poller_pm_blocked()) {
+			CCCI_NORMAL_LOG(poller_ctl->md_id, FSM,
+				"skip poll assert during suspend/resume grace\n");
+			goto next;
+		}
 		if (!ret) { /* timeout */
 			md_state = ccci_fsm_get_md_state(poller_ctl->md_id);
 			if (md_state == READY) {
@@ -149,6 +200,8 @@ int fsm_poller_init(struct ccci_fsm_poller *poller_ctl)
 
 	init_waitqueue_head(&poller_ctl->status_rx_wq);
 	poller_ctl->md_id = ctl->md_id;
+	g_poller_ctl = poller_ctl;
+	register_pm_notifier(&fsm_poller_pm_nb);
 	poller_ctl->poll_thread = kthread_run(fsm_poll_main, poller_ctl,
 		"ccci_poll%d", poller_ctl->md_id + 1);
 	return 0;
