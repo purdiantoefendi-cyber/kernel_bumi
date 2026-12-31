@@ -382,7 +382,6 @@ int call_fib6_entry_notifiers(struct net *net,
 	struct fib6_entry_notifier_info info = {
 		.info.extack = extack,
 		.rt = rt,
-		.nsiblings = nsiblings,
 	};
 
 	rt->fib6_table->fib_seq++;
