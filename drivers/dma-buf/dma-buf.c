@@ -43,6 +43,8 @@
 #include <uapi/linux/dma-buf.h>
 #include <uapi/linux/magic.h>
 
+#include "dma-buf-sysfs-stats.h"
+
 struct dma_buf_list {
 	struct list_head head;
 	struct mutex lock;
@@ -610,6 +612,17 @@ struct dma_buf *dma_buf_export(const struct dma_buf_export_info *exp_info)
 
 	return dmabuf;
 
+err_sysfs:
+	/*
+	 * If setup failed, unroll list insertion and drop the file reference
+	 * safely without freeing dmabuf twice.
+	 */
+	mutex_lock(&db_list.lock);
+	list_del(&dmabuf->list_node);
+	mutex_unlock(&db_list.lock);
+	dmabuf->file = NULL;
+	file->private_data = NULL;
+	fput(file);
 err_dmabuf:
 	kfree(dmabuf);
 err_module:
