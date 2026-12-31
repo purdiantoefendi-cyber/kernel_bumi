@@ -371,6 +371,7 @@ struct rt6_statistics {
 
 	/* The following stat is not protected by any lock */
 	atomic_t	fib_rt_alloc;		/* total number of routes alloced */
+	atomic_t	fib_rt_uncache;		/* total number of uncached routes */
 };
 
 #define RTN_TL_ROOT	0x0001
