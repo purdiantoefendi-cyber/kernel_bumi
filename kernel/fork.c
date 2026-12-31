@@ -87,6 +87,7 @@
 #include <linux/khugepaged.h>
 #include <linux/signalfd.h>
 #include <linux/uprobes.h>
+#include <linux/bpf.h>
 #include <linux/aio.h>
 #include <linux/compiler.h>
 #include <linux/sysctl.h>
