@@ -3385,8 +3385,8 @@ static int inet_rtm_getroute(struct sk_buff *in_skb, struct nlmsghdr *nlh,
 				    fa->fa_dscp == fri.dscp &&
 				    fa->fa_info == res.fi &&
 				    fa->fa_type == fri.type) {
-					fri.offload = READ_ONCE(fa->offload);
-					fri.trap = READ_ONCE(fa->trap);
+					fri.offload = fa->offload;
+					fri.trap = fa->trap;
 					break;
 				}
 			}
