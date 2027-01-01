@@ -11,12 +11,12 @@
 #include <linux/posix_types.h>
 
 struct file;
-struct task_struct;
 
 extern void fput(struct file *);
 extern void fput_many(struct file *, unsigned int);
 
 struct file_operations;
+struct task_struct;
 struct vfsmount;
 struct dentry;
 struct inode;
