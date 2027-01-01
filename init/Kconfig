@@ -36,7 +36,7 @@ config AS_VERSION
 	int
 	# Use clang version if this is the integrated assembler
 	default CLANG_VERSION if AS_IS_LLVM
-	default $(as-version)
+	default 0
 
 config LLD_VERSION
 	int
