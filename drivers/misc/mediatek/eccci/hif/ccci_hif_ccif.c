@@ -2297,62 +2297,6 @@ static int ccci_ccif_syssuspend(void)
 	return 0;
 }
 
-static void ccci_ccif_check_and_restore_irq(int md_id, int irq,
-	const char *name, const char *stage)
-{
-	struct irq_data *data;
-	struct irq_chip *chip;
-	bool disabled, masked;
-
-	if (irq <= 0)
-		return;
-
-	data = irq_get_irq_data(irq);
-	if (!data) {
-		CCCI_ERROR_LOG(md_id, TAG,
-			"[%s] %s irq=%d: irq_data is NULL\n",
-			stage, name, irq);
-		return;
-	}
-
-	disabled = irqd_irq_disabled(data);
-	masked = irqd_irq_masked(data);
-	if (!disabled && !masked)
-		return;
-
-	CCCI_ERROR_LOG(md_id, TAG,
-		"[%s] %s irq=%d (hwirq=%lu) disabled=%d masked=%d, restoring\n",
-		stage, name, irq, irqd_to_hwirq(data), disabled, masked);
-
-	if (disabled) {
-		enable_irq(irq);
-	} else {
-		chip = irq_data_get_irq_chip(data);
-		if (chip && chip->irq_unmask)
-			chip->irq_unmask(data);
-	}
-
-#ifdef CONFIG_MTK_GIC_V3_EXT
-	mt_irq_dump_status(irq);
-#endif
-}
-
-static void ccci_ccif_restore_irqs(const char *stage)
-{
-	struct md_ccif_ctrl *md_ctrl =
-		(struct md_ccif_ctrl *)ccci_hif_get_by_id(CCIF_HIF_ID);
-
-	if (!md_ctrl)
-		return;
-	if (ccci_fsm_get_md_state(md_ctrl->md_id) != READY)
-		return;
-
-	ccci_ccif_check_and_restore_irq(md_ctrl->md_id,
-		md_ctrl->ap_ccif_irq0_id, "CCIF_IRQ0", stage);
-	ccci_ccif_check_and_restore_irq(md_ctrl->md_id,
-		md_ctrl->ap_ccif_irq1_id, "CCIF_IRQ1", stage);
-}
-
 static void ccci_ccif_sysresume(void)
 {
 	struct ccci_modem *md;
@@ -2367,16 +2311,7 @@ static void ccci_ccif_sysresume(void)
 		CCCI_ERROR_LOG(-1, TAG,
 			"[%s] error: get modem1 failed.", __func__);
 
-	ccci_ccif_restore_irqs(__func__);
 }
-
-static int ccci_ccif_pm_resume(struct device *dev)
-{
-	ccci_ccif_restore_irqs(__func__);
-	return 0;
-}
-
-static SIMPLE_DEV_PM_OPS(ccci_ccif_pm_ops, NULL, ccci_ccif_pm_resume);
 
 static struct syscore_ops ccci_ccif_sysops = {
 	.suspend = ccci_ccif_syssuspend,
@@ -2469,7 +2404,6 @@ static struct platform_driver ccci_hif_ccif_driver = {
 	.driver = {
 		.name = "ccci_hif_ccif",
 		.of_match_table = ccci_ccif_of_ids,
-		.pm = &ccci_ccif_pm_ops,
 	},
 
 	.probe = ccci_hif_ccif_probe,
