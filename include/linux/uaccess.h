@@ -326,6 +326,13 @@ extern long strnlen_unsafe_user(const void __user *unsafe_addr, long count);
 #define get_kernel_nofault(val, ptr)		\
 	copy_from_kernel_nofault(&(val), (ptr), sizeof(val))
 
+#ifndef probe_kernel_read
+#define probe_kernel_read(dst, src, size)	copy_from_kernel_nofault(dst, src, size)
+#endif
+#ifndef probe_kernel_address
+#define probe_kernel_address(addr, retval)	get_kernel_nofault(retval, addr)
+#endif
+
 #ifndef user_access_begin
 #define user_access_begin(type, ptr, len) access_ok(type, ptr, len)
 #define user_access_end() do { } while (0)
