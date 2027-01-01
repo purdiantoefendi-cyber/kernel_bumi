@@ -188,7 +188,7 @@ static bool timeline_fence_signaled(struct dma_fence *dma_fence)
 {
 	struct sync_timeline *parent = fence_parent(dma_fence);
 
-	return !__dma_fence_is_later(dma_fence->seqno, parent->value);
+	return !__dma_fence_is_later(dma_fence->seqno, parent->value, dma_fence->ops);
 }
 
 static bool timeline_fence_enable_signaling(struct dma_fence *dma_fence)
