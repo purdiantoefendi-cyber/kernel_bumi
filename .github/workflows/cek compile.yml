@@ -1,0 +1,201 @@
+name: Compile Check All Errors
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Pilih Runner Environment'
+        required: true
+        default: 'ubuntu-24.04'
+        type: choice
+        options:
+          - ubuntu-latest
+          - ubuntu-24.04
+          - ubuntu-22.04
+          - ubuntu-20.04
+          - self-hosted
+      branch:
+        description: 'Branch'
+        required: true
+      defconfig:
+        description: 'Defconfig'
+        required: true
+        default: 'earth_defconfig'
+      clang_type:
+        description: 'Pilih Clang Toolchain'
+        required: true
+        default: 'weebx'
+        type: choice
+        options:
+          - latest
+          - zyc
+          - aosp
+          - pixel
+          - proton
+          - weebx
+          - neutrino
+      kernelsu_url:
+        description: 'Custom KSU URL (Kosongkan untuk skip KSU)'
+        required: false
+        default: ''
+      kernelsu_branch:
+        description: 'KSU Branch / Version'
+        required: false
+        default: ''
+
+jobs:
+  build:
+    runs-on: ${{ github.event.inputs.runner }}
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.inputs.branch }}
+        submodules: recursive
+
+    - name: Set Variables
+      run: |
+        echo "BUILD_TIME=$(date +'%H%M-%d%m%y')" >> $GITHUB_ENV
+        echo "ARGS=ARCH=arm64 SUBARCH=arm64 KBUILD_BUILD_USER=DianTk_Modz KBUILD_BUILD_HOST=GitHub-Actions CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm STRIP=llvm-strip OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1" >> $GITHUB_ENV
+
+    - name: Install Dependencies
+      run: |
+        export DEBIAN_FRONTEND=noninteractive
+        sudo apt-get update
+        sudo apt-get install -y build-essential libncurses-dev bison flex libssl-dev libelf-dev bc zip gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi python3 python-is-python3 git wget curl zstd
+
+    - name: Setup Clang Toolchain
+      run: |
+        CLANG_CHOICE="${{ github.event.inputs.clang_type }}"
+        echo "Menggunakan Clang: $CLANG_CHOICE"
+        if [ "$CLANG_CHOICE" = "latest" ]; then
+          sudo apt-get install -y clang lld llvm
+          clang --version
+        elif [ "$CLANG_CHOICE" = "zyc" ]; then
+          git clone --depth=1 https://gitlab.com/clangsantoni/zyc_clang.git clang
+          echo "$PWD/clang/bin" >> $GITHUB_PATH
+        elif [ "$CLANG_CHOICE" = "aosp" ]; then
+          mkdir -p clang
+          wget -qO- https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/62cdcefa89e31af2d72c366e8b5ef8db84caea62/clang-r547379.tar.gz | tar -xz -C clang
+          echo "$PWD/clang/bin" >> $GITHUB_PATH
+        elif [ "$CLANG_CHOICE" = "pixel" ]; then
+          git clone --depth=1 https://gitlab.com/PixelOS-Devices/playgroundtc.git clang
+          echo "$PWD/clang/bin" >> $GITHUB_PATH
+        elif [ "$CLANG_CHOICE" = "proton" ]; then
+          git clone --depth=1 https://github.com/kdrag0n/proton-clang.git clang
+          echo "$PWD/clang/bin" >> $GITHUB_PATH
+        elif [ "$CLANG_CHOICE" = "weebx" ]; then
+          mkdir -p clang
+          echo "Mengunduh WeebX Clang 19.1.5..."
+          wget -O weebx.tar.gz https://github.com/XSans0/WeebX-Clang/releases/download/WeebX-Clang-19.1.5-release/WeebX-Clang-19.1.5.tar.gz
+          tar -xzf weebx.tar.gz -C clang
+          rm weebx.tar.gz
+          echo "$PWD/clang/bin" >> $GITHUB_PATH
+        elif [ "$CLANG_CHOICE" = "neutrino" ]; then
+          echo "Mengunduh Neutron Clang via Antman Script..."
+          mkdir -p neutron-clang
+          cd neutron-clang
+          curl -LO "https://raw.githubusercontent.com/Neutron-Toolchains/antman/main/antman"
+          chmod +x antman
+          ./antman -S
+          cd ..
+          echo "$PWD/neutron-clang/bin" >> $GITHUB_PATH
+        fi
+
+    - name: Setup KernelSU
+      if: github.event.inputs.kernelsu_url != ''
+      continue-on-error: true
+      run: |
+        curl -LSs "${{ github.event.inputs.kernelsu_url }}" | bash -s "${{ github.event.inputs.kernelsu_branch }}" 2>&1 | tee ksu_setup.log
+
+    - name: Generate Defconfig
+      continue-on-error: true
+      run: |
+        make O=out $ARGS ${{ github.event.inputs.defconfig }} 2>&1 | tee defconfig.log
+
+    - name: Compile Kernel (Keep Going)
+      id: compile
+      run: |
+        set +e
+        OPTIMIZATION_FLAGS="-O3 -Wno-error -funroll-loops -fomit-frame-pointer -falign-functions=32 -fno-math-errno -ffinite-math-only -march=armv8.2-a+dotprod -mcpu=cortex-a75 -mtune=cortex-a75"
+
+        # -k (--keep-going) membuat make tetap lanjut kompilasi file lain meski ada error
+        make -k O=out -j$(nproc) $ARGS KCFLAGS="$OPTIMIZATION_FLAGS" 2>&1 | tee build_full.log
+        MAKE_EXIT=${PIPESTATUS[0]}
+        echo "make_exit=$MAKE_EXIT" >> $GITHUB_OUTPUT
+        echo "Compile selesai dengan exit code: $MAKE_EXIT (lanjut ke ekstraksi error)"
+        exit 0
+
+    - name: Extract All Errors & Warnings
+      if: always()
+      run: |
+        touch build_full.log build_errors.log build_warnings.log build_error_files.log
+
+        grep -nE "([[:space:]]error:|fatal error:|undefined reference|multiple definition|ld\.lld: error|clang: error|No rule to make target|make\[[0-9]+\]: \*\*\*|Error [0-9]+)" build_full.log > build_errors.log || true
+        grep -oE "[a-zA-Z0-9_./-]+\.[cSh]:[0-9]+(:[0-9]+)?:" build_errors.log | cut -d: -f1 | sort -u > build_error_files.log || true
+        grep -nE "([[:space:]]warning:)" build_full.log > build_warnings.log || true
+
+        ERROR_COUNT=$(wc -l < build_errors.log | tr -d ' ')
+        FILE_COUNT=$(wc -l < build_error_files.log | tr -d ' ')
+        WARN_COUNT=$(wc -l < build_warnings.log | tr -d ' ')
+
+        echo "ERROR_COUNT=$ERROR_COUNT" >> $GITHUB_ENV
+        echo "FILE_COUNT=$FILE_COUNT" >> $GITHUB_ENV
+        echo "WARN_COUNT=$WARN_COUNT" >> $GITHUB_ENV
+
+        echo "### Ringkasan Pengecekan Error Build" >> $GITHUB_STEP_SUMMARY
+        echo "- **Branch:** \`${{ github.event.inputs.branch }}\`" >> $GITHUB_STEP_SUMMARY
+        echo "- **Defconfig:** \`${{ github.event.inputs.defconfig }}\`" >> $GITHUB_STEP_SUMMARY
+        echo "- **Clang:** \`${{ github.event.inputs.clang_type }}\`" >> $GITHUB_STEP_SUMMARY
+        echo "- **Make Exit Code:** \`${{ steps.compile.outputs.make_exit }}\`" >> $GITHUB_STEP_SUMMARY
+        echo "- **Total Baris Error:** \`$ERROR_COUNT\`" >> $GITHUB_STEP_SUMMARY
+        echo "- **Total File Terdampak:** \`$FILE_COUNT\`" >> $GITHUB_STEP_SUMMARY
+        echo "- **Total Warning:** \`$WARN_COUNT\`" >> $GITHUB_STEP_SUMMARY
+
+        if [ "$FILE_COUNT" -gt 0 ]; then
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "#### Daftar File yang Error" >> $GITHUB_STEP_SUMMARY
+          echo '```text' >> $GITHUB_STEP_SUMMARY
+          cat build_error_files.log >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+        fi
+
+        if [ "$ERROR_COUNT" -gt 0 ]; then
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "#### Daftar Error (Maks. 200 Baris di Summary, sisanya di Artifact)" >> $GITHUB_STEP_SUMMARY
+          echo '```text' >> $GITHUB_STEP_SUMMARY
+          head -n 200 build_errors.log >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat build_errors.log
+        else
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Tidak ada error yang terdeteksi di \`build_full.log\`." >> $GITHUB_STEP_SUMMARY
+        fi
+
+    - name: Upload Logs & Artifacts
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: Build-Check-${{ env.BUILD_TIME }}
+        path: |
+          build_full.log
+          build_errors.log
+          build_error_files.log
+          build_warnings.log
+          defconfig.log
+          ksu_setup.log
+          out/arch/arm64/boot/Image.gz*
+          out/arch/arm64/boot/dts/**/*.dtb
+          out/arch/arm64/boot/dts/**/*.gz
+          out/arch/arm64/boot/dts/**/*.gz-dtb
+        if-no-files-found: ignore
+        retention-days: 7
+
+    - name: Check Build Output
+      run: |
+        if [ "${{ env.ERROR_COUNT }}" -gt 0 ] || [ ! -f out/arch/arm64/boot/Image.gz-dtb ]; then
+          echo "Build selesai dengan ${{ env.ERROR_COUNT }} baris error di ${{ env.FILE_COUNT }} file."
+          exit 1
+        else
+          echo "Kernel berhasil di-build tanpa error."
+        fi
