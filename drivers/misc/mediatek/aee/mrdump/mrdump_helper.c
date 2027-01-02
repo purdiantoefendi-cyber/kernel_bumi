@@ -618,7 +618,10 @@ void aee_print_modules(void)
 	print_modules();
 }
 
-extern int save_modules(char *mbuf, int mbufsize);
+int __weak save_modules(char *mbuf, int mbufsize)
+{
+	return 0;
+}
 /* MUST ensure called when preempt disabled already */
 int aee_save_modules(char *mbuf, int mbufsize)
 {
