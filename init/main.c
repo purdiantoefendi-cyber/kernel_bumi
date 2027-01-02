@@ -597,9 +597,6 @@ asmlinkage __visible void __init start_kernel(void)
 		parse_args("Setting init args", after_dashes, NULL, 0, -1, -1,
 			   NULL, set_init_arg);
 
-	/* Architectural and non-timekeeping rng init, before allocator init */
-	random_init_early(command_line);
-
 	/*
 	 * These use large bootmem allocations and must precede
 	 * kmem_cache_init()
@@ -665,7 +662,7 @@ asmlinkage __visible void __init start_kernel(void)
 	time_init();
 
 	/* This must be after timekeeping is initialized */
-	random_init();
+	random_init(command_line);
 
 	/* These make use of the fully initialized rng */
 	kfence_init();
