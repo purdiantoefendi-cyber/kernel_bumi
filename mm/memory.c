@@ -1035,7 +1035,7 @@ int copy_page_range(struct mm_struct *dst_mm, struct mm_struct *src_mm,
 	if (is_cow) {
 		mmu_notifier_range_init(&range, MMU_NOTIFY_UNMAP, 0, vma,
 					src_mm, addr, end);
-		mmu_notifier_invalidate_range_start(&range);
+		mmu_notifier_invalidate_range_start(range.mm, range.start, range.end);
 	}
 
 	ret = 0;
@@ -1053,7 +1053,7 @@ int copy_page_range(struct mm_struct *dst_mm, struct mm_struct *src_mm,
 	} while (dst_pgd++, src_pgd++, addr = next, addr != end);
 
 	if (is_cow)
-		mmu_notifier_invalidate_range_end(&range);
+		mmu_notifier_invalidate_range_end(range.mm, range.start, range.end);
 	return ret;
 }
 
@@ -1384,10 +1384,10 @@ void unmap_vmas(struct mmu_gather *tlb,
 
 	mmu_notifier_range_init(&range, MMU_NOTIFY_UNMAP, 0, vma, vma->vm_mm,
 				start_addr, end_addr);
-	mmu_notifier_invalidate_range_start(&range);
+	mmu_notifier_invalidate_range_start(range.mm, range.start, range.end);
 	for ( ; vma && vma->vm_start < end_addr; vma = vma->vm_next)
 		unmap_single_vma(tlb, vma, start_addr, end_addr, NULL);
-	mmu_notifier_invalidate_range_end(&range);
+	mmu_notifier_invalidate_range_end(range.mm, range.start, range.end);
 }
 
 /**
@@ -1409,10 +1409,10 @@ void zap_page_range(struct vm_area_struct *vma, unsigned long start,
 				start, start + size);
 	tlb_gather_mmu(&tlb, vma->vm_mm, start, range.end);
 	update_hiwater_rss(vma->vm_mm);
-	mmu_notifier_invalidate_range_start(&range);
+	mmu_notifier_invalidate_range_start(range.mm, range.start, range.end);
 	for ( ; vma && vma->vm_start < range.end; vma = vma->vm_next)
 		unmap_single_vma(&tlb, vma, start, range.end, NULL);
-	mmu_notifier_invalidate_range_end(&range);
+	mmu_notifier_invalidate_range_end(range.mm, range.start, range.end);
 	tlb_finish_mmu(&tlb, start, range.end);
 }
 
@@ -1436,9 +1436,9 @@ static void zap_page_range_single(struct vm_area_struct *vma, unsigned long addr
 				address, address + size);
 	tlb_gather_mmu(&tlb, vma->vm_mm, address, range.end);
 	update_hiwater_rss(vma->vm_mm);
-	mmu_notifier_invalidate_range_start(&range);
+	mmu_notifier_invalidate_range_start(range.mm, range.start, range.end);
 	unmap_single_vma(&tlb, vma, address, range.end, details);
-	mmu_notifier_invalidate_range_end(&range);
+	mmu_notifier_invalidate_range_end(range.mm, range.start, range.end);
 	tlb_finish_mmu(&tlb, address, range.end);
 }
 
@@ -2430,7 +2430,7 @@ static vm_fault_t wp_page_copy(struct vm_fault *vmf)
 	mmu_notifier_range_init(&range, MMU_NOTIFY_UNMAP, 0, vma, mm,
 				vmf->address & PAGE_MASK,
 				(vmf->address & PAGE_MASK) + PAGE_SIZE);
-	mmu_notifier_invalidate_range_start(&range);
+	mmu_notifier_invalidate_range_start(range.mm, range.start, range.end);
 
 	/*
 	 * Re-check the pte - we dropped the lock
@@ -2508,7 +2508,7 @@ static vm_fault_t wp_page_copy(struct vm_fault *vmf)
 	 * No need to double call mmu_notifier->invalidate_range() callback as
 	 * the above ptep_clear_flush_notify() did already call it.
 	 */
-	mmu_notifier_invalidate_range_only_end(&range);
+	mmu_notifier_invalidate_range_only_end(range.mm, range.start, range.end);
 	if (old_page) {
 		/*
 		 * Don't let another task, with possibly unlocked vma,
@@ -4348,7 +4348,7 @@ static int __follow_pte_pmd(struct mm_struct *mm, unsigned long address,
 			mmu_notifier_range_init(range, MMU_NOTIFY_UNMAP, 0,
 						NULL, mm, address & PMD_MASK,
 						(address & PMD_MASK) + PMD_SIZE);
-			mmu_notifier_invalidate_range_start(range);
+			mmu_notifier_invalidate_range_start(range->mm, range->start, range->end);
 		}
 		*ptlp = pmd_lock(mm, pmd);
 		if (pmd_huge(*pmd)) {
@@ -4357,7 +4357,7 @@ static int __follow_pte_pmd(struct mm_struct *mm, unsigned long address,
 		}
 		spin_unlock(*ptlp);
 		if (range)
-			mmu_notifier_invalidate_range_end(range);
+			mmu_notifier_invalidate_range_end(range->mm, range->start, range->end);
 	}
 
 	if (pmd_none(*pmd) || unlikely(pmd_bad(*pmd)))
@@ -4367,7 +4367,7 @@ static int __follow_pte_pmd(struct mm_struct *mm, unsigned long address,
 		mmu_notifier_range_init(range, MMU_NOTIFY_UNMAP, 0, NULL, mm,
 					address & PAGE_MASK,
 					(address & PAGE_MASK) + PAGE_SIZE);
-		mmu_notifier_invalidate_range_start(range);
+		mmu_notifier_invalidate_range_start(range->mm, range->start, range->end);
 	}
 	ptep = pte_offset_map_lock(mm, pmd, address, ptlp);
 	if (!pte_present(*ptep))
@@ -4377,7 +4377,7 @@ static int __follow_pte_pmd(struct mm_struct *mm, unsigned long address,
 unlock:
 	pte_unmap_unlock(ptep, *ptlp);
 	if (range)
-		mmu_notifier_invalidate_range_end(range);
+		mmu_notifier_invalidate_range_end(range->mm, range->start, range->end);
 out:
 	return -EINVAL;
 }
